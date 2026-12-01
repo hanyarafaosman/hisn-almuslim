@@ -989,6 +989,7 @@
  "mushaf.bmPage": "Bu sayfaya yer imi ekle",
  "mushaf.bmPageRemove": "Bu sayfanın yer imini kaldır",
  "mushaf.hint": "Düğmeleri göstermek veya gizlemek için sayfaya dokunun. Tefsir, yer imi veya dinlemek için bir ayete basılı tutun",
+ "mushaf.hintTurn": "Sayfayı çevirmek için kaydırın veya sonraki sayfa için sol kenarına, önceki sayfa için sağ kenarına dokunun",
  "mushaf.zoom": "Boyut",
  "mushaf.zoomReset": "Özgün boyut",
  "mushaf.zoomHint": "Ayrıca Ctrl + fare tekerleğiyle veya iki parmakla sıkıştırarak",

@@ -4,8 +4,8 @@
 // Recitations and reciter radios: mp3quran.net API. Live and one-subject stations: data/radios.json (verified list).
 // Audio lesson series on the radio page: data/lessons.json (IslamHouse.com, scripts/build-series.js).
 
-import * as off from "./offline.js?v=1.47.1";
-import { mirrorOf } from "./mirror.js?v=1.47.1";
+import * as off from "./offline.js?v=1.48.0";
+import { mirrorOf } from "./mirror.js?v=1.48.0";
 
 const API = "https://www.mp3quran.net/api/v3";
 const QE = "https://quranenc.com/api/v1";
@@ -1227,8 +1227,9 @@ export function setupQuran(ctx) {
   // Turning a page: the page being left stays on screen until the next one's font is there (after a moment a thin bar
   // shows the wait), so a turn never shows an empty page; a font that has not come within 4 s turns the page anyway,
   // and the page says it needs the internet. Turns that follow each other quickly (swipes, arrow keys) add up: each
-  // counts from the page being turned to (turnBy).
-  let turnSeq = 0, turnTo = null; // the turn under way: { ed, n }
+  // counts from the page being turned to (turnBy). The page turned to comes in from its side of the book (turnDir).
+  const MPAGE = /^#\/mushaf\/(\w+)\/(\d+)/;
+  let turnSeq = 0, turnTo = null, turnDir = 0; // the turn under way: { ed, n }
   async function goPage(ed, n) {
     if (!(n >= 1 && n <= 604)) return;
     const seq = ++turnSeq, from = location.hash; turnTo = { ed, n };
@@ -1239,7 +1240,7 @@ export function setupQuran(ctx) {
       if (seq !== turnSeq || location.hash !== from) return; // a later turn, or the reader left
       mm?.classList.remove("turning");
     }
-    turnTo = null; location.replace(pageHref(ed, n));
+    turnTo = null; turnDir = Math.sign(n - (MPAGE.exec(from)?.[2] ?? n)); location.replace(pageHref(ed, n));
   }
   const turnBy = (ed, n, d) => goPage(ed, (turnTo?.ed === ed ? turnTo.n : n) + d);
   window.addEventListener("hashchange", () => { turnTo = null; });
@@ -1269,6 +1270,7 @@ export function setupQuran(ctx) {
   async function renderPages(ed, n, params = new URLSearchParams()) {
     setNav("quran"); const hash = location.hash;
     const byFollow = autoHref === hash; autoHref = ""; // turned to by following the recitation
+    const dir = turnDir; turnDir = 0; // turned to by hand: 1 from the page before it, -1 from the page after it
     n = Math.min(604, Math.max(1, n | 0 || 1));
     setHeader(t("mushaf.pages"), { back: true });
     if (!PAGES || !INDEX) view.innerHTML = loading(); // once loaded, the page being left stays until the next one is drawn
@@ -1312,6 +1314,7 @@ export function setupQuran(ctx) {
         <div class="mm-margin" aria-hidden="true"><span>${esc(t("quran.surah", { name: surahTitle }))}</span><span>${esc(t("quran.juz", { n: info.juz }))}</span></div>
         <div class="mpage-wrap"><div class="mpage${n <= 2 ? " opening" : ""}${A ? " tappable" : ""}" id="mpage" lang="ar" dir="rtl" style="--qfont:'kfgqpc-hafs'">${lines}<div class="mpage-msg" id="mpage-msg">${loading("")}</div></div></div>
         <div class="mm-margin foot"><span>${esc(num(n))}</span><span id="m-save" hidden></span></div>
+        ${n < 604 ? `<button class="mturn next" data-turn="1" aria-label="${esc(t("mushaf.next"))}" title="${esc(t("mushaf.next"))}">${icon("back")}</button>` : ""}${n > 1 ? `<button class="mturn prev" data-turn="-1" aria-label="${esc(t("mushaf.prev"))}" title="${esc(t("mushaf.prev"))}">${icon("back")}</button>` : ""}
       </div>
       <div class="mbar" id="mbar">
         <div class="mm-keep" id="m-keep" hidden><div>${icon("download")}<span>${esc(t("mushaf.keepAsk", { size: off.fmtSize(FONTS[EDITIONS[ed].v].bytes, getLang()) }))}</span></div><div class="mm-keep-btns"><button class="btn small" id="m-keep-save">${esc(t("mushaf.keepSave"))}</button><button class="btn ghost small" id="m-keep-later">${esc(t("install.later"))}</button></div></div>
@@ -1332,14 +1335,16 @@ export function setupQuran(ctx) {
       </div>`;
     $("#m-prev").onclick = () => turnBy(ed, n, -1); $("#m-next").onclick = () => turnBy(ed, n, 1);
     const page = $("#mpage"), mm = $("#mm"); mm.style.setProperty("--mz", state.mz);
+    if (dir) page.classList.add(dir > 0 ? "from-next" : "from-prev");
     // At 100% the page is as large as the screen allows without scrolling: its width is measured from the page's own
     // height-to-width ratio (fixed by its lines) and the room the box leaves after the margins above and below it.
     // Measured again when the window or the player changes.
-    const fitPage = () => {
+    const flow = [...mm.children].filter(x => !x.classList.contains("mturn")); // the turn arrows float over the screen
+    const fitWidth = () => {
       mm.style.setProperty("--lh", 1);
       const cs = getComputedStyle(mm); const box = parseFloat(cs.minHeight) || innerHeight;
-      const others = [...mm.children].filter(x => x !== page.parentElement).reduce((h, x) => h + x.offsetHeight, 0);
-      const room = box - others - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(cs.rowGap) * (mm.children.length - 1);
+      const others = flow.filter(x => x !== page.parentElement).reduce((h, x) => h + x.offsetHeight, 0);
+      const room = box - others - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(cs.rowGap) * (flow.length - 1);
       // The ratio drifts by a few pixels with the width (borders, rounded line heights): measure again at the new size.
       let w = 0;
       for (let i = 0; i < 3; i++) {
@@ -1352,6 +1357,10 @@ export function setupQuran(ctx) {
       const h = page.offsetHeight / state.mz, spare = room - h;
       if (w >= mm.clientWidth && spare > 2) mm.style.setProperty("--lh", Math.min(1.7, 1 + spare / (h - 2)).toFixed(3));
     };
+    // Where the screen leaves a margin beside the page (a computer, a tablet on its side), the two turn arrows stand in
+    // it, always in sight; on a narrow screen they come with the bars, over the edges of the page.
+    const sides = () => mm.classList.toggle("gutter", (mm.clientWidth - page.offsetWidth) / 2 >= 64);
+    const fitPage = () => { fitWidth(); sides(); };
     fitPage();
     const onResize = () => { if (stale(hash) || !document.body.contains(mm)) return removeEventListener("resize", onResize); fitPage(); };
     addEventListener("resize", onResize);
@@ -1409,7 +1418,9 @@ export function setupQuran(ctx) {
         els.forEach(x => x.classList.add("flash")); els[0]?.scrollIntoView({ block: "center" });
         setTimeout(() => els.forEach(x => x.classList.remove("flash")), 2200);
       }
-      if (A && !state.hintMm) { state.hintMm = true; save(); setTimeout(() => { if (!stale(hash)) toast(t("mushaf.hint")); }, 900); }
+      // Told once: how the page is turned (where no arrows stand beside it), then, on a later page, what a tap and a long press do.
+      const hint = !state.hintTurn && !mm.classList.contains("gutter") ? "hintTurn" : A && !state.hintMm ? "hintMm" : "";
+      if (hint) { state[hint] = true; save(); setTimeout(() => { if (stale(hash)) return; if (hint === "hintTurn") toast(t("mushaf.hintTurn"), { label: t("common.close"), fn() {} }); else toast(t("mushaf.hint")); }, 900); }
     } catch { if (!stale(hash)) $("#mpage-msg").innerHTML = `<div class="empty">${icon("download")}<div>${esc(t("mushaf.fontNeedsNet"))}</div></div>`; }
     warmPages(ed, n);
 
@@ -1433,11 +1444,26 @@ export function setupQuran(ctx) {
     };
     keepPages(ed, n); // goes on saving a print the reader chose to keep
 
-    // Arabic book: the next page is on the left, so swiping toward the right turns forward. A page enlarged past the
-    // screen is panned by that gesture instead; it is turned from the bar or with the arrow keys.
-    let x0 = null; const wrap = page.parentElement;
-    page.addEventListener("touchstart", e => { x0 = e.touches.length === 1 && wrap.scrollWidth <= wrap.clientWidth + 1 ? e.touches[0].clientX : null; }, { passive: true });
-    page.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { setUi(false); turnBy(ed, n, dx > 0 ? 1 : -1); } });
+    // Arabic book: the next page is on the left, so swiping toward the right turns forward, from anywhere on the screen.
+    // A page enlarged past the screen is panned by that gesture; once its edge on that side is in sight, the gesture turns it.
+    let x0 = null, y0 = 0, edge = null; const wrap = page.parentElement;
+    mm.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) { x0 = null; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      const p = page.getBoundingClientRect(), w = wrap.getBoundingClientRect(); edge = { 1: p.left >= w.left - 2, [-1]: p.right <= w.right + 2 };
+    }, { passive: true });
+    mm.addEventListener("touchend", e => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0, d = dx > 0 ? 1 : -1; x0 = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && edge[d]) { setUi(false); turnBy(ed, n, d); }
+    });
+    // A tap or a click on a side of the page turns it too (the left side goes forward, as in the book), and so do the
+    // two arrows; the middle of the page shows or hides the bars (see onDoc below).
+    const turnSide = e => {
+      const b = e.target.closest(".mturn"); if (b) return Number(b.dataset.turn);
+      const p = page.getBoundingClientRect(), m = mm.getBoundingClientRect();
+      const l = Math.max(p.left, m.left), r = Math.min(p.right, m.right), w = (r - l) * 0.22;
+      return e.clientX < l + w ? 1 : e.clientX > r - w ? -1 : 0;
+    };
 
     // Page slider: shows the page and its surah while dragging, opens the page on release.
     const range = $("#m-range"), out = $("#m-range-out");
@@ -1469,7 +1495,7 @@ export function setupQuran(ctx) {
     };
 
     // The size of the page: a slider (1 = the page fits the screen), Ctrl + wheel or keys, a pinch with two fingers.
-    const applyMz = z => mm.style.setProperty("--mz", z);
+    const applyMz = z => { mm.style.setProperty("--mz", z); sides(); };
     let sel = -1, pressT = null, pressAt = null, pressedAt = 0, held = false;
     const setMz = zoomGestures(mm, "mz", applyMz, () => { x0 = null; clearTimeout(pressT); pressAt = null; }); // a pinch is neither a swipe nor a long press
     zoomKeys = { k: "mz", apply: applyMz };
@@ -1508,8 +1534,8 @@ export function setupQuran(ctx) {
       };
     };
 
-    // The bars: shown when the Mushaf is opened from elsewhere, shown or hidden by a tap on the page, hidden when a page
-    // is turned by swiping, and gone by themselves a few seconds after they were last used, so the page has the whole
+    // The bars: shown when the Mushaf is opened from elsewhere, shown or hidden by a tap on the middle of the page (its
+    // sides turn it), hidden when a page is turned by swiping, and gone by themselves a few seconds after they were last used, so the page has the whole
     // screen. A long press (or a right click) on a verse opens its tools (tafsir, bookmark, copy, share, listen, verse by verse).
     if (!mmVisit) { mmVisit = true; setUi(true); keepUi(); }
     for (const bar of [$("#mbar"), document.querySelector(".topbar")]) { bar.onpointerdown = holdUi; bar.onpointerup = keepUi; bar.onkeyup = keepUi; }
@@ -1519,7 +1545,9 @@ export function setupQuran(ctx) {
       if (e.target.closest("#ayabar, #sheet, #mbar, .topbar, #player")) return;
       if (Date.now() - pressedAt < 400) return; // the click that ends a long press
       if (document.getElementById("ayabar")) { closeAyabar(); sel = -1; return; }
-      if (e.target.closest("#mm")) setUi(!document.body.classList.contains("mm-ui"));
+      if (!e.target.closest("#mm")) return;
+      const d = turnSide(e), shown = document.body.classList.contains("mm-ui");
+      if (d && n + d >= 1 && n + d <= 604) { if (shown) keepUi(); turnBy(ed, n, d); } else setUi(!shown);
     };
     document.addEventListener("click", onDoc);
     if (!A) return;
@@ -1555,10 +1583,29 @@ export function setupQuran(ctx) {
     }
   }
   document.addEventListener("keydown", e => {
-    const m = /^#\/mushaf\/(\w+)\/(\d+)/.exec(location.hash); if (!m || e.target?.closest?.("input, textarea, select") || document.getElementById("sheet")) return;
-    if (e.key === "ArrowLeft") turnBy(m[1], Number(m[2]), 1);
-    if (e.key === "ArrowRight") turnBy(m[1], Number(m[2]), -1);
+    const m = MPAGE.exec(location.hash); if (!m || e.altKey || e.ctrlKey || e.metaKey || e.target?.closest?.("input, textarea, select") || document.getElementById("sheet")) return;
+    // The arrows as in the book (the next page is on the left); Page Down, Page Up and the space bar once the page has
+    // nowhere left to scroll.
+    const k = e.key, space = k === " " && !e.target?.closest?.("button, a");
+    const d = k === "ArrowLeft" ? 1 : k === "ArrowRight" ? -1
+      : (k === "PageDown" || (space && !e.shiftKey)) && !canScroll(1) ? 1
+      : (k === "PageUp" || (space && e.shiftKey)) && !canScroll(-1) ? -1 : 0;
+    if (d) turnBy(m[1], Number(m[2]), d);
   });
+  // The mouse wheel (or two fingers on a touchpad) turns a page that has nowhere left to scroll: one page for each
+  // movement, however long it rolls on. A movement that began as scrolling stays scrolling.
+  const canScroll = d => { const el = document.scrollingElement; return d > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 2 : el.scrollTop > 2; };
+  let wheelAt = 0, wheelSum = 0, wheelDone = false;
+  window.addEventListener("wheel", e => {
+    const m = MPAGE.exec(location.hash); if (!m || e.ctrlKey || e.metaKey || e.shiftKey || document.getElementById("sheet") || e.target?.closest?.("#mbar, #player, .topbar, #ayabar")) return;
+    if (e.timeStamp - wheelAt > 250) { wheelSum = 0; wheelDone = false; }
+    wheelAt = e.timeStamp;
+    if (wheelDone || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const d = e.deltaY > 0 ? 1 : -1;
+    if (canScroll(d)) { wheelDone = true; return; }
+    wheelSum += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+    if (Math.abs(wheelSum) >= 50) { wheelDone = true; turnBy(m[1], Number(m[2]), d); }
+  }, { passive: true });
 
   // ---------- listening: riwayat → reciters → surahs ----------
   const listenTabs = on => `<div class="tabs-row"><div class="segmented"><a href="#/listen" class="${on === "rec" ? "on" : ""}">${icon("headphones")} ${esc(t("listen.recitations"))}</a><a href="#/radio" class="${on === "radio" ? "on" : ""}">${icon("radio")} ${esc(t("listen.radios"))}</a></div></div>`;

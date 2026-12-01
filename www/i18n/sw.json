@@ -989,6 +989,7 @@
  "mushaf.bmPage": "Weka alama kwenye ukurasa huu",
  "mushaf.bmPageRemove": "Ondoa alama ya ukurasa huu",
  "mushaf.hint": "Gusa ukurasa kuonyesha au kuficha vitufe. Bonyeza aya kwa muda kwa tafsiri, alama au kuisikiliza",
+ "mushaf.hintTurn": "Ili kugeuza ukurasa, telezesha, au gusa ukingo wake wa kushoto kwa ukurasa unaofuata na wa kulia kwa ukurasa uliotangulia",
  "mushaf.zoom": "Ukubwa",
  "mushaf.zoomReset": "Ukubwa wa asili",
  "mushaf.zoomHint": "Pia kwa Ctrl + gurudumu la kipanya, au kwa kubana kwa vidole viwili",

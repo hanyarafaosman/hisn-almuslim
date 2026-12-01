@@ -1012,6 +1012,7 @@
  "mushaf.bmPage": "Marquer cette page",
  "mushaf.bmPageRemove": "Retirer le marque-page de cette page",
  "mushaf.hint": "Touchez la page pour afficher ou masquer les boutons. Appuyez longuement sur un verset pour son tafsir, un marque-page ou l’écouter",
+ "mushaf.hintTurn": "Pour tourner la page, faites-la glisser, ou touchez son bord gauche pour la page suivante et son bord droit pour la précédente",
  "mushaf.zoom": "Taille",
  "mushaf.zoomReset": "Taille d’origine",
  "mushaf.zoomHint": "Aussi avec Ctrl + molette de la souris, ou en pinçant avec deux doigts",

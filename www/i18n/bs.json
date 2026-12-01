@@ -1012,6 +1012,7 @@
  "mushaf.bmPage": "Označi ovu stranicu",
  "mushaf.bmPageRemove": "Ukloni oznaku s ove stranice",
  "mushaf.hint": "Dodirnite stranicu da prikažete ili sakrijete dugmad. Držite ajet za tefsir, oznaku ili slušanje",
+ "mushaf.hintTurn": "Za listanje prevucite stranicu ili dodirnite njen lijevi rub za sljedeću, a desni rub za prethodnu stranicu",
  "mushaf.zoom": "Veličina",
  "mushaf.zoomReset": "Izvorna veličina",
  "mushaf.zoomHint": "Također s Ctrl + kotačićem miša, ili štipanjem s dva prsta",

@@ -966,6 +966,7 @@
  "mushaf.bmPage": "Tanda muka surat ini",
  "mushaf.bmPageRemove": "Buang penanda muka surat ini",
  "mushaf.hint": "Ketik halaman untuk menunjukkan atau menyembunyikan butang. Tekan lama sesuatu ayat untuk tafsir, penanda atau mendengarnya",
+ "mushaf.hintTurn": "Untuk menyelak halaman, leret halaman itu, atau ketik tepi kirinya untuk halaman seterusnya dan tepi kanannya untuk halaman sebelumnya",
  "mushaf.zoom": "Saiz",
  "mushaf.zoomReset": "Saiz asal",
  "mushaf.zoomHint": "Juga dengan Ctrl + roda tetikus, atau mencubit dengan dua jari",

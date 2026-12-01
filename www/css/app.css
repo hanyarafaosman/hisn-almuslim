@@ -687,6 +687,20 @@ body.mm-on .view { padding: 0 10px; max-width: 1700px; }
 .mm.turning::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--primary) 50%, transparent) no-repeat; background-size: 40% 100%; animation: mm-turn .9s linear infinite; z-index: 2; }
 @keyframes mm-turn { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 /* The offer to save the whole print on the device, at the top of the tools bar; the saving's count joins the page number below the page. */
+/* تقليب الصفحة من جانبيها: سهمان في هامش الشاشة بجوار الصفحة (.mm.gutter)، وعلى طرفيها مع الأزرار في الشاشة الضيقة. الصفحة التالية على اليسار كالمصحف */
+.mturn { position: fixed; top: calc(50% - 24px); z-index: 6; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--primary); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .2s ease, background .2s ease; }
+.mturn svg { width: 24px; height: 24px; }
+.mturn.next { left: max(6px, calc(50vw - var(--mmw) / 2 - 62px)); }
+.mturn.next svg { transform: scaleX(-1); }
+.mturn.prev { right: max(6px, calc(50vw - var(--mmw) / 2 - 62px)); }
+.mm.gutter .mturn { opacity: .62; pointer-events: auto; }
+body.mm-ui .mturn { opacity: .94; pointer-events: auto; }
+.mturn:focus-visible { opacity: 1; }
+@media (hover: hover) { .mm .mturn:hover { opacity: 1; background: var(--surface); } }
+.mpage.from-next { animation: mturn-next .2s ease-out; }
+.mpage.from-prev { animation: mturn-prev .2s ease-out; }
+@keyframes mturn-next { from { transform: translateX(-26px); opacity: .3; } }
+@keyframes mturn-prev { from { transform: translateX(26px); opacity: .3; } }
 .mm-keep { margin: 4px 0 8px; padding: 8px 10px; background: var(--surface-2); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: .8rem; line-height: 1.4; }
 .mm-keep > div:first-child { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; }
 .mm-keep svg { width: 20px; height: 20px; flex: none; color: var(--primary); }

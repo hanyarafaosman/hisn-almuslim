@@ -1004,6 +1004,7 @@ const S = {
   "mushaf.bmPage": ["حفظ علامة على هذه الصفحة", "Bookmark this page"],
   "mushaf.bmPageRemove": ["إزالة علامة هذه الصفحة", "Remove this page’s bookmark"],
   "mushaf.hint": ["اضغط على الصفحة لإظهار الأزرار أو إخفائها، واضغط مطولًا على أي آية لتفسيرها أو حفظ علامة أو الاستماع منها", "Tap the page to show or hide the buttons. Press and hold a verse for its tafsir, a bookmark, or to listen from it"],
+  "mushaf.hintTurn": ["لتقليب الصفحة: اسحبها بإصبعك، أو اضغط على طرفها الأيسر للصفحة التالية والأيمن للسابقة", "To turn the page, swipe it, or tap its left edge for the next page and its right edge for the previous one"],
   "mushaf.zoom": ["الحجم", "Size"],
   "mushaf.zoomReset": ["الحجم الأصلي", "Original size"],
   "mushaf.zoomHint": ["كذلك بـ Ctrl مع عجلة الفأرة، أو بالقرص بإصبعين على الشاشة", "Also with Ctrl + mouse wheel, or by pinching with two fingers"],

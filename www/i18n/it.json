@@ -1012,6 +1012,7 @@
  "mushaf.bmPage": "Segnalibro su questa pagina",
  "mushaf.bmPageRemove": "Rimuovi il segnalibro di questa pagina",
  "mushaf.hint": "Tocca la pagina per mostrare o nascondere i pulsanti. Tieni premuto un versetto per il tafsir, un segnalibro o per ascoltarlo",
+ "mushaf.hintTurn": "Per voltare pagina, scorri con il dito, oppure tocca il bordo sinistro per la pagina successiva e quello destro per la precedente",
  "mushaf.zoom": "Dimensione",
  "mushaf.zoomReset": "Dimensione originale",
  "mushaf.zoomHint": "Anche con Ctrl + rotellina del mouse, o pizzicando con due dita",

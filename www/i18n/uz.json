@@ -989,6 +989,7 @@
  "mushaf.bmPage": "Bu sahifaga xatchoʻp qoʻyish",
  "mushaf.bmPageRemove": "Bu sahifadagi xatchoʻpni olib tashlash",
  "mushaf.hint": "Tugmalarni koʻrsatish yoki yashirish uchun sahifaga bosing. Tafsir, xatchoʻp yoki tinglash uchun oyatni bosib turing",
+ "mushaf.hintTurn": "Sahifani varaqlash uchun uni suring yoki keyingi sahifa uchun chap chetiga, oldingi sahifa uchun o‘ng chetiga bosing",
  "mushaf.zoom": "Oʻlcham",
  "mushaf.zoomReset": "Asl oʻlcham",
  "mushaf.zoomHint": "Shuningdek Ctrl + sichqoncha gʻildiragi bilan yoki ikki barmoq bilan",

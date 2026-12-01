@@ -966,6 +966,7 @@
  "mushaf.bmPage": "为此页添加书签",
  "mushaf.bmPageRemove": "移除此页书签",
  "mushaf.hint": "点按页面可显示或隐藏按钮；长按经文可查看经注、添加书签或从此处收听",
+ "mushaf.hintTurn": "滑动页面即可翻页，也可轻点左侧边缘翻到下一页、右侧边缘翻到上一页",
  "mushaf.zoom": "大小",
  "mushaf.zoomReset": "原始大小",
  "mushaf.zoomHint": "也可用 Ctrl + 鼠标滚轮，或双指缩放",
