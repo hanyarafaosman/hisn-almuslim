@@ -989,6 +989,7 @@
  "mushaf.bmPage": "Bookmark this page",
  "mushaf.bmPageRemove": "Remove this page’s bookmark",
  "mushaf.hint": "Tap the page to show or hide the buttons. Press and hold a verse for its tafsir, a bookmark, or to listen from it",
+ "mushaf.hintTurn": "To turn the page, swipe it, or tap its left edge for the next page and its right edge for the previous one",
  "mushaf.zoom": "Size",
  "mushaf.zoomReset": "Original size",
  "mushaf.zoomHint": "Also with Ctrl + mouse wheel, or by pinching with two fingers",

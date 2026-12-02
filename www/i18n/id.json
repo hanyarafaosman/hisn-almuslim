@@ -966,6 +966,7 @@
  "mushaf.bmPage": "Tandai halaman ini",
  "mushaf.bmPageRemove": "Hapus penanda halaman ini",
  "mushaf.hint": "Ketuk halaman untuk menampilkan atau menyembunyikan tombol. Tekan lama sebuah ayat untuk tafsir, penanda, atau mendengarkannya",
+ "mushaf.hintTurn": "Untuk membalik halaman, geser halamannya, atau ketuk tepi kirinya untuk halaman berikutnya dan tepi kanannya untuk halaman sebelumnya",
  "mushaf.zoom": "Ukuran",
  "mushaf.zoomReset": "Ukuran asli",
  "mushaf.zoomHint": "Bisa juga dengan Ctrl + roda mouse, atau mencubit dengan dua jari",
