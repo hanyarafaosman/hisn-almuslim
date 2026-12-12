@@ -4,7 +4,7 @@ const root = path.join(__dirname, "..", "www"); let ok = true;
 const fail = m => { ok = false; console.error("✗", m); };
 const readJson = f => JSON.parse(fs.readFileSync(path.join(root, f), "utf8"));
 
-for (const f of ["index.html", "manifest.webmanifest", "sw.js", "css/fonts.css", "css/app.css", "js/app.js", "js/quran.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "js/kutub.js", "js/faqih.js", "js/fihris-words.js", "js/prayer.js", "js/prayer-calc.js", "js/videos.js", "js/install.js", "js/tajweed.js", "js/hijri.js", "js/mawasim.js", "js/shabab.js", "js/qibla.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "audio/silence.mp3", "js/vendor/hls.light.min.js", "adhan/index.json", "tafsir/index.json", "asma/book.json", "kutub/index.json", "fihris/index.json", "data/audio-sizes.json", "data/hisn.json", "data/hisn.en.json", "data/extras.json", "data/fadl.json", "data/dua.json", "data/radios.json", "data/lessons.json", "data/videos.json", "data/tajweed.json", "data/qaida.json", "data/guide.json", "data/mawasim.json", "data/shabab.json", "guide/ar.json", "guide/en.json", "data/mutun.json", "data/qiraat.json", "quran/index.json", "mushaf/madinah.json", "mushaf/ayat.json", "mushaf/jalala.json", "mushaf/tajweed.json", "i18n/ar.json", "i18n/en.json",
+for (const f of ["index.html", "manifest.webmanifest", "sw.js", "css/fonts.css", "css/app.css", "js/app.js", "js/quran.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "js/kutub.js", "js/faqih.js", "js/fihris-words.js", "js/prayer.js", "js/prayer-calc.js", "js/videos.js", "js/install.js", "js/tajweed.js", "js/hijri.js", "js/mawasim.js", "js/jadwa.js", "js/shabab.js", "js/qibla.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "audio/silence.mp3", "js/vendor/hls.light.min.js", "adhan/index.json", "tafsir/index.json", "asma/book.json", "kutub/index.json", "fihris/index.json", "data/audio-sizes.json", "data/hisn.json", "data/hisn.en.json", "data/extras.json", "data/fadl.json", "data/dua.json", "data/radios.json", "data/lessons.json", "data/videos.json", "data/tajweed.json", "data/qaida.json", "data/guide.json", "data/mawasim.json", "data/shabab.json", "guide/ar.json", "guide/en.json", "data/mutun.json", "data/qiraat.json", "quran/index.json", "mushaf/madinah.json", "mushaf/ayat.json", "mushaf/jalala.json", "mushaf/tajweed.json", "i18n/ar.json", "i18n/en.json",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/favicon.svg", "icons/og-image.jpg",
   "google1c71f2e57f82590c.html"]) // Google Search Console ownership: removing it loses the verification
   if (!fs.existsSync(path.join(root, f))) fail("missing " + f);
@@ -535,6 +535,37 @@ for (const b of kt.books) {
   }
   for (const id of Object.keys(mw.seasons || {})) if (!ids.includes(id)) fail(`${where}: ${id} is not a season of js/mawasim.js`);
   if (!mw.seasons?.ramadan?.d?.length || !mw.seasons.ramadan.q?.length) fail(`${where}: Ramadan needs its verses and the supplication on sighting the crescent`);
+  // «دراسة جدوى رمضان» and the day's reckoning (js/jadwa.js) take their evidence from the same file (jadwa): every
+  // passage, hadith, verse, dhikr and chapter the two pages name is there, each passage has its gist for readers of
+  // other languages, each chapter of fasting in the library still opens at its heading, and every interface string
+  // the pages ask for exists.
+  const jd = mw.jadwa || {}, jsrc = fs.readFileSync(path.join(root, "js/jadwa.js"), "utf8");
+  const used = re => [...new Set([...jsrc.matchAll(re)].map(m => m[1]))];
+  for (const [k, q] of Object.entries(jd.quotes || {})) {
+    if (!arabic(q.t) || !q.p?.length || q.p.some(p => !Number.isInteger(p))) fail(`${where}: jadwa: passage ${k}`);
+    if (!en["jadwa.n." + k] && !en["hisab.n." + k]) fail(`i18n: the passage ${k} of the study needs its gist (jadwa.n.${k})`);
+  }
+  for (const [k, v] of Object.entries(jd.h || {})) hadith(v, "jadwa " + k);
+  const shown = { quotes: used(/\bQT\("(\w+)"\)/g), h: used(/\bH\("(\w+)"\)/g), virtues: used(/\bV\("(\w+)"\)/g) };
+  if (shown.quotes.length < 10 || shown.h.length < 10 || shown.virtues.length < 6) fail("js/jadwa.js: the evidence it shows was not read");
+  for (const k of shown.quotes) if (!jd.quotes?.[k]) fail(`${where}: jadwa: js/jadwa.js shows the passage ${k}`);
+  for (const k of shown.h) if (!jd.h?.[k]) fail(`${where}: jadwa: js/jadwa.js shows the hadith ${k}`);
+  for (const k of shown.virtues) if (!(mw.virtues || []).some(v => v.id === k)) fail(`${where}: jadwa: js/jadwa.js shows the virtue ${k}`);
+  for (const ref of [...(jd.q || []), ...used(/versesHtml\(\["([\d:-]+)"\]\)/g)]) if (!mw.verses?.[ref]) fail(`${where}: jadwa: verse ${ref}`);
+  for (const d of jd.d || []) if (!db.categories.some(c => c.items.some(i => i.id === d))) fail(`${where}: jadwa: dhikr ${d}`);
+  for (const c of [...(jd.c || []), ...used(/\bchapter\((\d+)\)/g).map(Number)]) if (!db.categories.some(k => k.id === c)) fail(`${where}: jadwa: chapter ${c}`);
+  const bare = s => String(s).replace(/^[٠-٩]+ - /, "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/\s+/g, " ").trim(); // a heading without its number and marks
+  for (const [id, s, ar, , heading] of jd.books || []) {
+    const b = kt.books.find(x => x.id === id), sec = b && fs.existsSync(path.join(root, "kutub", b.file)) ? readJson("kutub/" + b.file).sections?.[s] : null;
+    if (!b || b.ar !== ar || !sec || bare(sec.t) !== bare(heading)) fail(`${where}: jadwa: «${heading}» is no longer section ${s} of ${id}`);
+  }
+  if ((jd.books || []).length < 4) fail(`${where}: jadwa: the chapters of fasting in the library are missing`);
+  const listOf = name => { const x = new RegExp("const " + name + " = \\[([^;]+)\\];").exec(jsrc)?.[1] || ""; return [...x.matchAll(x.includes("id:") ? /id: "(\w+)"/g : /"(\w+)"/g)].map(m => m[1]); };
+  const asked = [...used(/\b[tT]\("([A-Za-z]+(?:\.[A-Za-z]+)+)"[,)]/g), ...used(/"((?:jadwa|hisab)\.[A-Za-z.]*[A-Za-z])"(?!\s*\+)/g), ...listOf("SECTIONS").flatMap(x => ["jadwa.s." + x, "jadwa.i." + x]), ...listOf("PREP").flatMap(x => ["jadwa.p." + x, "jadwa.p." + x + "Hint"]),
+    ...listOf("DEEDS").map(x => "hisab.d." + x), ...listOf("PRAYERS").map(x => "prayer." + x), ...["high", "mid", "low", "none"].map(x => "hisab.ready." + x),
+    ...[...jsrc.matchAll(/\["(\w+)", "(\w+)", (?:hadith|mw\.versesHtml)\(/g)].flatMap(m => ["jadwa.r." + m[1], "jadwa.g." + m[2]])];
+  if (asked.length < 120 || listOf("PREP").length < 6 || listOf("DEEDS").length < 8) fail("js/jadwa.js: the interface strings it asks for were not read");
+  for (const k of new Set(asked)) if (!en[k]) fail(`i18n: js/jadwa.js asks for the string ${k} — run npm run i18n`);
 }
 
 // «رسائل إلى الشباب» (data/shabab.json, scripts/build-shabab.js): every message has its name and note among the
@@ -592,7 +623,7 @@ const i18nCheck = spawnSync(process.execPath, [path.join(__dirname, "check-i18n.
 if (i18nCheck.status !== 0) fail("i18n: " + i18nCheck.stdout.split("\n").filter(l => l.startsWith("✗")).join("; "));
 
 // JS syntax (Node detects ES module syntax automatically)
-for (const f of ["js/app.js", "js/prayer.js", "js/prayer-calc.js", "../scripts/build-adhan.js", "../scripts/check-prayer.js", "js/quran.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "../scripts/build-dua.js", "js/kutub.js", "js/videos.js", "js/tajweed.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "../scripts/build-guide.js", "../scripts/guide-source.js", "js/mawasim.js", "../scripts/build-mawasim.js", "js/shabab.js", "../scripts/build-shabab.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "../scripts/build-tajweed.js", "../scripts/tajweed-source.js", "../scripts/lib/glyphs.js", "../scripts/build-qaida.js", "../scripts/qaida-source.js", "../scripts/build-mutun.js", "../scripts/build-qiraat.js", "../scripts/qiraat-source.js", "../scripts/check-qiraat.mjs", "../scripts/build-series.js", "../scripts/build-tafsir-index.js", "../scripts/build-asma.js", "../scripts/build-kutub.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "sw.js", "../scripts/build-hadith-index.js", "../scripts/build-mushaf-pages.js", "../scripts/build-mushaf-ayat.js", "../scripts/build-mushaf-colors.js", "../scripts/serve.js", "../scripts/build-quran.js", "../scripts/check-radios.js", "../scripts/check-i18n.js", "../scripts/build-hisn-en.js", "../scripts/i18n-source.js", "../scripts/measure-audio.js", "../scripts/fetch-fonts.js", "../scripts/check-sources.js", "../scripts/build-mirror.js", "../scripts/build-site.js", "../scripts/make-og.js", "../scripts/headless.js", "../scripts/make-store.js",
+for (const f of ["js/app.js", "js/prayer.js", "js/prayer-calc.js", "../scripts/build-adhan.js", "../scripts/check-prayer.js", "js/quran.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "../scripts/build-dua.js", "js/kutub.js", "js/videos.js", "js/tajweed.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "../scripts/build-guide.js", "../scripts/guide-source.js", "js/mawasim.js", "js/jadwa.js", "../scripts/build-mawasim.js", "js/shabab.js", "../scripts/build-shabab.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "../scripts/build-tajweed.js", "../scripts/tajweed-source.js", "../scripts/lib/glyphs.js", "../scripts/build-qaida.js", "../scripts/qaida-source.js", "../scripts/build-mutun.js", "../scripts/build-qiraat.js", "../scripts/qiraat-source.js", "../scripts/check-qiraat.mjs", "../scripts/build-series.js", "../scripts/build-tafsir-index.js", "../scripts/build-asma.js", "../scripts/build-kutub.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "sw.js", "../scripts/build-hadith-index.js", "../scripts/build-mushaf-pages.js", "../scripts/build-mushaf-ayat.js", "../scripts/build-mushaf-colors.js", "../scripts/serve.js", "../scripts/build-quran.js", "../scripts/check-radios.js", "../scripts/check-i18n.js", "../scripts/build-hisn-en.js", "../scripts/i18n-source.js", "../scripts/measure-audio.js", "../scripts/fetch-fonts.js", "../scripts/check-sources.js", "../scripts/build-mirror.js", "../scripts/build-site.js", "../scripts/make-og.js", "../scripts/headless.js", "../scripts/make-store.js",
   "../push/src/index.js", "../push/src/webpush.js", "../push/src/schedule.js", "../push/keys.js", "../push/test.js",
   "js/faqih.js", "js/fihris-words.js", "../scripts/build-fihris.mjs", "../scripts/fihris-test.mjs", "../scripts/faqih-chunk.mjs", "../scripts/faqih-test.mjs", "../scripts/build-faqih.mjs", "../faqih/src/index.js", "../faqih/src/prompt.js", "../faqih/src/verify.js", "../faqih/src/llm.js", "../faqih/test.js"]) {
   const r = spawnSync(process.execPath, ["--check", path.join(root, f)], { encoding: "utf8" });

@@ -10,6 +10,9 @@
 // translations are. The Arabic texts are never translated here: readers of other languages get the short note of each
 // season (an interface string), the meaning of the verses in their chosen translation (QuranEnc), the official
 // English of the adhkar of Hisn al-Muslim, and for Ramadan the Arabic passages folded under «the text from its source».
+// Two more pages hang here, in js/jadwa.js, which is set up below with this page's own tools: «دراسة جدوى رمضان»
+// (#/mawasim/jadwa) and the day's reckoning with the training before Ramadan (#/mawasim/hisab).
+import { setupJadwa } from "./jadwa.js?v=1.49.0";
 
 const DAY = 864e5;
 const RING = 2 * Math.PI * 52;
@@ -33,7 +36,7 @@ const SEASONS = [
 const NEAR_DAYS = 10; // a virtuous day is "at hand" when it comes within these days
 
 export function setupMawasim(ctx) {
-  const { view, $, esc, icon, t, num, sep, getLang, share, copy, SITE, setHeader, setNav, version, hijri: HJ, Q, adhkar, catTitle, catById } = ctx;
+  const { view, $, esc, icon, t, num, sep, getLang, share, copy, SITE, setHeader, setNav, version, hijri: HJ, Q, adhkar, catTitle, catById, LS } = ctx;
   const T = (k, p) => esc(t(k, p));
   const isAr = () => getLang() === "ar";
   const stale = hash => location.hash !== hash;
@@ -87,7 +90,7 @@ export function setupMawasim(ctx) {
   // ---------- Home: the announcement ----------
   function hubLine() {
     const f = featured(), n = near(f)[0];
-    return `<a class="now mw-hub" href="#/mawasim">${icon(f.s.icon)}<div><small>${T("mawasim.title")}</small><b>${esc(line(f))}</b>${n ? `<span>${esc(line(n))}</span>` : ""}</div>${icon("back", "chev")}</a>`;
+    return `<a class="now mw-hub" href="#/mawasim">${icon(f.s.icon)}<div><small>${T("mawasim.title")}</small><b>${esc(line(f))}</b>${n ? `<span>${esc(line(n))}</span>` : ""}</div>${icon("back", "chev")}</a>${JD.hubLine()}`;
   }
 
   // ---------- the hero ----------
@@ -239,15 +242,21 @@ export function setupMawasim(ctx) {
     $("#rm-share").onclick = () => share(t("ramadan.duaTitle"), `${dua}\n\n— ${cite}\n${t("app.name")}\n${SITE}#/mawasim/ramadan`);
   }
 
+  // The study of Ramadan and the day's reckoning (js/jadwa.js) work with this page's calendar, texts and renderers.
+  const JD = setupJadwa({ view, $, esc, icon, t, num, sep, getLang, share, SITE, setHeader, setNav, hijri: HJ, catTitle, catById, LS,
+    mw: { season: id => SEASONS.find(s => s.id === id), occurrence, title, load, data: () => DATA, ring, calcNote, head, ar, lataif, reader, versesHtml, dhikrHtml, wire } });
+
   // #/mawasim: the season announced, the virtuous days at hand, its texts, then the seasons after it.
-  // #/mawasim/<id>: one season.
+  // #/mawasim/<id>: one season. #/mawasim/jadwa and #/mawasim/hisab: the study of Ramadan and the day's reckoning.
   async function render(parts = []) {
+    if (parts[0] === "jadwa" || parts[0] === "hisab") return JD.render(parts);
     const one = parts[0] ? SEASONS.find(s => s.id === parts[0]) : null;
     if (parts[0] && !one) { location.replace("#/mawasim"); return; }
     setNav("more"); const hash = location.hash, f = featured(), o = one ? occurrence(one) : f;
     setHeader(one ? title(one) : t("mawasim.title"), { back: true, actions: `<button class="icon-btn" id="rm-send" aria-label="${T("common.share")}">${icon("share")}</button>` });
     const at = near(f);
     view.innerHTML = `${heroHtml(o)}
+      ${!one || ["ramadan", "shaban"].includes(one.id) ? JD.cards() : ""}
       ${!one && at.length ? `<h2 class="section-title">${T("mawasim.near")}</h2>${rows(at)}` : ""}
       <div id="rm-body"><div class="empty"><div class="spinner"></div><div>${T("common.loading")}</div></div></div>
       ${one ? `<div class="list rm-links"><a href="#/mawasim"><div class="num">${icon("moon")}</div><div class="lbl">${T("mawasim.title")}</div>${icon("back", "chev")}</a></div>` : `<h2 class="section-title">${T("hijri.upcoming")}</h2>${rows(coming(f))}`}
