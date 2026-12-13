@@ -5,9 +5,12 @@
 // the original, English the reference; a missing text falls back to English).
 //   Kids: units of questions and answers (the answer shows on a tap), then a quiz that earns stars (LS "guide".stars);
 //   the stories of the prophets (#/kids/qasas), each in short parts with its verses, what we learn and a quiz; and the
-//   children's video series by topic (#/kids/watch), read from the videos page (js/videos.js).
+//   children's video series by topic (#/kids/watch), read from the videos page (js/videos.js); and the learning
+//   games (#/kids/games, js/games.js), which ask about all of that and keep their stars with the others.
 //   A Muslim's day: the new Muslim's first steps (short lessons marked done), and «My day», a checklist of the day in
 //   three levels with the last seven days, the days kept in a row and a private note (all in LS "guide", on the device).
+
+import { setupGames } from "./games.js?v=1.51.0";
 
 const pad = n => String(n).padStart(2, "0");
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -129,7 +132,8 @@ export function setupGuide(ctx) {
     try { await load(); } catch (e) { if (!stale(hash)) failed(e, renderKids); return; }
     if (stale(hash)) return;
     const stories = DATA.stories || [], sGot = stories.reduce((n, s) => n + storyStars(s), 0), sTotal = stories.reduce((n, s) => n + s.quiz, 0);
-    const got = DATA.kids.reduce((n, u) => n + starsOf(u), 0) + sGot, total = DATA.kids.reduce((n, u) => n + u.quiz, 0) + sTotal;
+    const gm = GM.total();
+    const got = DATA.kids.reduce((n, u) => n + starsOf(u), 0) + sGot + gm.got, total = DATA.kids.reduce((n, u) => n + u.quiz, 0) + sTotal + gm.total;
     const more = [["#/qaida", "school", "qaida.title"], ["#/hifz", "quran", "hifz.title"], ...(isAr() ? [] : [["#/arabic", "translate", "arabic.title"]])];
     view.innerHTML = `
       <section class="hero g-hero kids"><h2>${esc(t("kids.title"))}</h2><p>${esc(tx("ui.kidsIntro"))}</p>
@@ -138,6 +142,7 @@ export function setupGuide(ctx) {
       <div class="g-tiles">
         <a class="g-tile c1" href="#/kids/qasas"><div class="ic">${icon("book")}</div><b>${esc(tx("ui.stories"))}</b><span>${esc(tx("ui.storiesCount", { n: stories.length }))}</span><small>${icon("star-f")} ${esc(tx("ui.dayProgress", { n: sGot, total: sTotal }))}</small></a>
         <a class="g-tile c2" href="#/kids/watch"><div class="ic">${icon("video")}</div><b>${esc(tx("ui.watch"))}</b><span>${esc(tx("ui.watchIntro"))}</span></a>
+        <a class="g-tile wide c5" href="#/kids/games"><div class="ic">${icon("game")}</div><div class="g-tile-t"><b>${esc(tx("ui.games"))}</b><span>${esc(tx("ui.gamesIntro"))}</span><small>${icon("star-f")} ${esc(tx("ui.dayProgress", { n: gm.got, total: gm.total }))}</small></div></a>
       </div>
       <h2 class="section-title">${esc(tx("ui.units"))}</h2>
       <div class="g-units">${DATA.kids.map((u, i) => `<a class="g-unit c${i % 6}" href="#/kids/${u.id}"><div class="ic">${icon(u.icon)}</div>
@@ -380,8 +385,12 @@ export function setupGuide(ctx) {
     draw();
   }
 
+  // The learning games: their own pages (js/games.js), with the texts, the data and the stars of this corner.
+  const GM = setupGames({ view, $, esc, icon, t, num, sep, tx, rich, state, save, stale, setHeader, setNav, loading, failed, load, data: () => DATA, surah: n => names(n), starRow, note });
+
   return {
     kids(parts) {
+      if (parts[0] === "games") return GM.render(parts[1]);
       if (parts[0] === "qasas") return parts[1] ? renderStory(parts[1]) : renderStories();
       if (parts[0] === "watch") return renderWatch();
       return parts[0] ? renderUnit(parts[0]) : renderKids();
