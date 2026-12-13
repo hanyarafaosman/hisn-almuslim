@@ -315,11 +315,12 @@ async function guideBooks() {
   try { const j = await getJSON("https://quranenc.com/api/v1/translation/aya/english_rwwad/112/1"); if (j.result?.translation) pass(G, "one verse by its number"); else error(G, "no translation in the answer"); }
   catch (e) { error(G, e.message); }
 }
-// Video series: the first and last episode of every playlist still play inside other sites (YouTube oEmbed answers 200).
+// Video series: the first and last episode of every playlist still play inside other sites (YouTube oEmbed answers 200);
+// in a series of IslamHouse.com, the first and last MP4 file of each part still answer.
 async function videoSeries() {
   const G = "Video series"; const { series, live } = readJson("data/videos.json"); const channels = live.filter(c => c.url);
-  const eps = series.flatMap(s => s.parts.flatMap(p => [...new Set([p.eps[0], p.eps[p.eps.length - 1]])].map(e => ({ id: e[0], name: `${s.id} ${e[0]}` }))));
-  const bad = await each(eps, async e => { const r = await request(`https://www.youtube.com/oembed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + e.id)}&format=json`, { tries: 2 }); return r.ok ? "" : `${e.name} (HTTP ${r.status})`; });
+  const eps = series.flatMap(s => s.parts.flatMap(p => [...new Set([p.eps[0], p.eps[p.eps.length - 1]])].map(e => ({ id: e[0], mp4: !!s.mp4, name: `${s.id} ${e[0]}` }))));
+  const bad = await each(eps, async e => { const r = e.mp4 ? await request(e.id, { method: "HEAD" }) : await request(`https://www.youtube.com/oembed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + e.id)}&format=json`, { tries: 2 }); return r.ok ? "" : `${e.name} (HTTP ${r.status})`; });
   if (bad.length) warn(G, `${bad.length} of ${eps.length} sampled episodes cannot be played in the app (run npm run series): ${listBad(bad)}`);
   else pass(G, `${eps.length} sampled episodes of ${series.length} series play`);
   const G2 = "Live channels";

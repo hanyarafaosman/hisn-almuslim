@@ -374,6 +374,28 @@ const ui = {
   "ui.again": ["أعد الاختبار", "Try the quiz again"],
   "ui.nextUnit": ["الوحدة التالية", "Next unit"],
   "ui.allUnits": ["كل الوحدات", "All units"],
+  // the stories of the prophets and the video series
+  "menu.mediaKids": ["للأطفال", "For children"],
+  "ui.stories": ["قصص الأنبياء", "Stories of the prophets"],
+  "ui.storiesIntro": ["قصص الأنبياء عليهم السلام كما جاءت في القرآن الكريم: مختصرة وسهلة، مع آياتها، وما نتعلّمه من كل قصة، ثم اختبار قصير.", "The stories of the prophets, peace be upon them, as the Quran tells them: short and easy, with their verses, what we learn from each story, then a short quiz."],
+  "ui.storiesCount": ["القصص: {n}", "Stories: {n}"],
+  "ui.storyN": ["القصة {n}", "Story {n}"],
+  "ui.lessons": ["ماذا نتعلّم من القصة؟", "What do we learn from the story?"],
+  "ui.nextStory": ["القصة التالية", "Next story"],
+  "ui.allStories": ["كل القصص", "All stories"],
+  "ui.watch": ["شاهد وتعلّم", "Watch and learn"],
+  "ui.watchIntro": ["سلاسل مرئية قصيرة للأطفال من قنوات موثوقة، مرتّبة بحسب الموضوع.", "Short video series for children from trusted channels, arranged by topic."],
+  "ui.watchStory": ["شاهد أيضًا", "Watch too"],
+  "ui.watchNote": ["المقاطع من القنوات الرسمية لأصحابها ومن موقع IslamHouse.com، وتحتاج إلى اتصال بالإنترنت. والأفضل أن يشاهدها الطفل مع أحد والديه.", "The clips come from the official channels of their owners and from IslamHouse.com. They need an internet connection. It is best for a child to watch them with a parent."],
+  "ui.topicLang": ["بلغتك", "In your language"],
+  "ui.topicStories": ["قصص القرآن", "Stories of the Quran"],
+  "ui.topicIman": ["الإيمان والتوحيد", "Faith and Tawhid"],
+  "ui.topicSalah": ["الوضوء والصلاة", "Wudu and the prayer"],
+  "ui.topicDhikr": ["الأذكار والأحاديث", "Adhkar and hadith"],
+  "ui.topicSeerah": ["السيرة النبوية والصحابة", "The life of the Prophet ﷺ and his Companions"],
+  "ui.topicManhaj": ["منهج متكامل للطفل المسلم", "A full course for the Muslim child"],
+  "ui.topicFamily": ["للأسرة: دروس أطول", "For the family: longer lessons"],
+  "ui.moreKids": ["تعلّم أيضًا", "Learn more"],
 
   // new Muslim
   "ui.muslimIntro": ["رفيقك في أيامك الأولى في الإسلام: خطوات قصيرة تعلّمك الأهم فالأهم، وورد يومي تبنيه على مهل.", "Your companion in your first days in Islam: short steps that teach you the most important things first, and a daily routine you build at your own pace."],
@@ -406,4 +428,5 @@ const ui = {
   "ui.reset": ["ابدأ اليوم من جديد", "Clear today"],
 };
 
-module.exports = { kids, steps, day, ui };
+const { stories, watch } = require("./guide-stories.js");
+module.exports = { kids, steps, day, ui, stories, watch };

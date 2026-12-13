@@ -1,29 +1,29 @@
 /* ===== حصن ونور — application logic (vanilla ES module, no dependencies) ===== */
-import { setupQuran } from "./quran.js?v=1.49.0";
-import { setupHadith } from "./hadith.js?v=1.49.0";
-import { setupTafsir } from "./tafsir.js?v=1.49.0";
-import { setupAsma } from "./asma.js?v=1.49.0";
-import { setupDua } from "./dua.js?v=1.49.0";
-import { setupKutub } from "./kutub.js?v=1.49.0";
-import { setupFaqih } from "./faqih.js?v=1.49.0";
-import { setupPrayer } from "./prayer.js?v=1.49.0";
-import { setupVideos } from "./videos.js?v=1.49.0";
-import { setupInstall } from "./install.js?v=1.49.0";
-import { setupTajweed } from "./tajweed.js?v=1.49.0";
-import { setupMutun } from "./mutun.js?v=1.49.0";
-import { setupQiraat } from "./qiraat.js?v=1.49.0";
-import { setupQaida } from "./qaida.js?v=1.49.0";
-import { setupArabic } from "./arabic.js?v=1.49.0";
-import { setupHijri } from "./hijri.js?v=1.49.0";
-import { setupMawasim } from "./mawasim.js?v=1.49.0";
-import { setupShabab } from "./shabab.js?v=1.49.0";
-import { setupQibla } from "./qibla.js?v=1.49.0";
-import { setupHifz } from "./hifz.js?v=1.49.0";
-import { setupGuide } from "./guide.js?v=1.49.0";
-import { LANGS, setLang, getLang, detect, browserLang, t, th, num, sep, collator, regionName, languageName } from "./i18n.js?v=1.49.0";
-import { mirrorOf } from "./mirror.js?v=1.49.0";
+import { setupQuran } from "./quran.js?v=1.50.0";
+import { setupHadith } from "./hadith.js?v=1.50.0";
+import { setupTafsir } from "./tafsir.js?v=1.50.0";
+import { setupAsma } from "./asma.js?v=1.50.0";
+import { setupDua } from "./dua.js?v=1.50.0";
+import { setupKutub } from "./kutub.js?v=1.50.0";
+import { setupFaqih } from "./faqih.js?v=1.50.0";
+import { setupPrayer } from "./prayer.js?v=1.50.0";
+import { setupVideos } from "./videos.js?v=1.50.0";
+import { setupInstall } from "./install.js?v=1.50.0";
+import { setupTajweed } from "./tajweed.js?v=1.50.0";
+import { setupMutun } from "./mutun.js?v=1.50.0";
+import { setupQiraat } from "./qiraat.js?v=1.50.0";
+import { setupQaida } from "./qaida.js?v=1.50.0";
+import { setupArabic } from "./arabic.js?v=1.50.0";
+import { setupHijri } from "./hijri.js?v=1.50.0";
+import { setupMawasim } from "./mawasim.js?v=1.50.0";
+import { setupShabab } from "./shabab.js?v=1.50.0";
+import { setupQibla } from "./qibla.js?v=1.50.0";
+import { setupHifz } from "./hifz.js?v=1.50.0";
+import { setupGuide } from "./guide.js?v=1.50.0";
+import { LANGS, setLang, getLang, detect, browserLang, t, th, num, sep, collator, regionName, languageName } from "./i18n.js?v=1.50.0";
+import { mirrorOf } from "./mirror.js?v=1.50.0";
 
-const VERSION = "1.49.0";
+const VERSION = "1.50.0";
 const COPYRIGHT_YEARS = (y => y > 2026 ? `2026–${y}` : "2026")(new Date().getFullYear());
 // Public address of the website: shared links point here (scripts/build-site.js reads it too).
 const SITE = "https://hanyarafaosman.github.io/hisn-almuslim/";
@@ -226,7 +226,7 @@ const ADHKAR = { item: id => { const cat = catOfItem.get(id), item = cat?.items.
 // ---------- the kids' corner, and the new Muslim's first steps and day ----------
 const GD = setupGuide({
   view, $, esc, icon, t, num, sep, getLang, languageName, LS, Q, toast, version: VERSION, setHeader: (...a) => setHeader(...a), setNav: n => setNav(n),
-  adhkar: ADHKAR,
+  adhkar: ADHKAR, videos: () => V,
 });
 // ---------- the Beautiful Names of Allah ----------
 const AS = setupAsma({

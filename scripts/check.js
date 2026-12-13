@@ -246,18 +246,29 @@ lessons.series.forEach(s => {
   if (!GROUPS.includes(s.group) || !s.ar || !s.en || !s.by || !s.byEn || !s.source || !s.sourceEn || !(s.ih > 0)) fail("audio series: incomplete " + s.id);
   if (!s.tracks.length || s.tracks.some(([u]) => !/^https:\/\/[^/]+\/.+\.mp3$/.test(u))) fail(`audio series ${s.id}: every lesson needs an https MP3`);
 });
-// Video series: channels known, every episode a YouTube id; live channels HTTPS HLS.
+// Video series: channels known, every episode a YouTube id (in a series of IslamHouse.com, an MP4 file of the site);
+// the children's series (group kids) carry the topic the kids' corner lists them under, and a series in another
+// language names an interface language, whose readers alone are offered it; live channels HTTPS HLS.
 const videos = readJson("data/videos.json"); unique(videos.series, "video series"); let episodes = 0;
+const VIDEO_GROUPS = [...GROUPS, "kids"], KIDS_TOPICS = ["stories", "iman", "salah", "dhikr", "seerah", "manhaj", "lang"];
+const uiLangs = [...new Set([...fs.readFileSync(path.join(root, "js/i18n.js"), "utf8").matchAll(/\["([a-z]{2,3})", "[^"]+"\]/g)].map(m => m[1]))];
+Object.entries(videos.channels).forEach(([k, c]) => { if (!c.ar || !c.en || !(c.yt ? /^UC[\w-]{22}$/.test(c.yt) : /^https:\/\//.test(c.url || ""))) fail("video channel: incomplete " + k); });
 videos.series.forEach(s => {
-  if (!GROUPS.includes(s.group) || !s.ar || !s.en || !s.by || !s.byEn || !videos.channels[s.ch]) fail("video series: incomplete " + s.id);
+  const ch = videos.channels[s.ch];
+  if (!VIDEO_GROUPS.includes(s.group) || !s.ar || !s.en || !s.by || !s.byEn || !ch) fail("video series: incomplete " + s.id);
+  if ((s.group === "kids") !== !!s.topic || (s.topic && !KIDS_TOPICS.includes(s.topic))) fail(`video series ${s.id}: a children's series, and only one, has a topic of the kids' corner`);
+  if ((s.topic === "lang") !== !!s.lang || (s.lang && (s.lang === "ar" || !uiLangs.includes(s.lang)))) fail(`video series ${s.id}: the topic «lang» goes with an interface language other than Arabic`);
+  if (s.mp4 ? !(s.ih > 0) || !ch?.url : !ch?.yt) fail(`video series ${s.id}: its channel does not fit (YouTube, or the files of IslamHouse)`);
   if (!s.parts.length) fail(`video series ${s.id}: no playlists`);
   s.parts.forEach(p => {
-    if (!/^PL[\w-]+$/.test(p.list) || !p.eps.length) fail(`video series ${s.id}: bad playlist ${p.list}`);
+    if ((s.mp4 ? p.list != null : !/^PL[\w-]+$/.test(p.list)) || !p.eps.length) fail(`video series ${s.id}: bad playlist ${p.list}`);
     if (s.parts.length > 1 && (!p.ar || !p.en)) fail(`video series ${s.id}: a part needs ar/en names`);
-    p.eps.forEach(e => { episodes++; if (!/^[\w-]{11}$/.test(e[0]) || typeof e[1] !== "string" || !(e[2] >= 0)) fail(`video series ${s.id}: bad episode ${JSON.stringify(e)}`); });
+    const id = s.mp4 ? /^https:\/\/d1\.islamhouse\.com\/[\w./-]+\.mp4$/ : /^[\w-]{11}$/;
+    p.eps.forEach(e => { episodes++; if (!id.test(e[0]) || typeof e[1] !== "string" || !(e[2] >= 0)) fail(`video series ${s.id}: bad episode ${JSON.stringify(e)}`); });
+    if (new Set(p.eps.map(e => e[0])).size !== p.eps.length && s.group === "kids") fail(`video series ${s.id}: an episode is listed twice`);
   });
 });
-GROUPS.forEach(g => { if (!videos.series.some(s => s.group === g)) fail("video series: nothing in group " + g); });
+VIDEO_GROUPS.forEach(g => { if (!videos.series.some(s => s.group === g)) fail("video series: nothing in group " + g); });
 // A live channel is an HLS stream, or (yt) the YouTube channel of a mosque's lessons, broadcast while each is given.
 videos.live.forEach(c => { if (!(c.yt ? videos.channels[c.yt] : /^https:\/\/.+\.m3u8$/.test(c.url)) || !c.ar || !c.en || !c.at || !c.atEn) fail("live channel: incomplete " + c.id); });
 
@@ -478,6 +489,23 @@ for (const b of kt.books) {
     for (let i = 1; i <= u.quiz; i++) { const z = "k." + u.id + ".z" + i; want.add(z + ".q").add(z + ".0").add(z + ".1").add(z + ".2"); }
     if (!u.cards.length || u.quiz < 1) fail("data/guide.json: unit " + u.id + " needs cards and a quiz");
   }
+  // The stories of the prophets: their evidence is verses alone; the video series named under a story, and those of
+  // the «watch» page, are children's series of data/videos.json.
+  if (g.kids.some(u => u.id === "qasas" || u.id === "watch")) fail("data/guide.json: a unit takes the address of the stories or the watch page");
+  if (new Set(g.stories.map(s => s.id)).size !== g.stories.length || !g.stories.length) fail("data/guide.json: stories need ids of their own");
+  for (const s of g.stories) {
+    const k = "s." + s.id; want.add(k + ".t").add(k + ".s").add(k + ".l");
+    for (const x of s.parts) { want.add(k + "." + x.id + ".h").add(k + "." + x.id + ".p"); ev(x.ev, k + "." + x.id); if (!(x.ev || []).length || x.ev.some(e => e[0] !== "q")) fail("data/guide.json " + k + "." + x.id + ": a part of a story needs verses, and verses only"); }
+    for (let i = 1; i <= s.quiz; i++) { const z = k + ".z" + i; want.add(z + ".q").add(z + ".0").add(z + ".1").add(z + ".2"); }
+    if (!s.parts.length || s.quiz < 1) fail("data/guide.json: story " + s.id + " needs parts and a quiz");
+    for (const id of s.watch || []) if (videos.series.find(v => v.id === id)?.group !== "kids") fail("data/guide.json " + k + ": no children's video series " + id);
+  }
+  for (const tp of g.watch.topics) {
+    if (!(("ui.topic" + tp[0].toUpperCase() + tp.slice(1)) in gen)) fail("data/guide.json watch: no name for the topic " + tp);
+    if (!videos.series.some(v => v.group === "kids" && v.topic === tp)) fail("data/guide.json watch: no video series in the topic " + tp);
+  }
+  for (const v of videos.series) if (v.group === "kids" && v.topic !== "lang" && !g.watch.topics.includes(v.topic)) fail("data/guide.json watch: the series " + v.id + " is in no topic of the page");
+  for (const id of g.watch.family) if (!videos.series.some(v => v.id === id)) fail("data/guide.json watch: no video series " + id);
   for (const st of g.steps) {
     want.add("m." + st.id + ".t").add("m." + st.id + ".s").add("m." + st.id + ".todo"); links(st.links, "m." + st.id);
     for (const x of st.secs) { const k = "m." + st.id + "." + x.id; want.add(k + ".h"); if (x.p) want.add(k + ".p"); if (x.l) want.add(k + ".l"); ev(x.ev, k); links(x.links, k); }
@@ -623,7 +651,7 @@ const i18nCheck = spawnSync(process.execPath, [path.join(__dirname, "check-i18n.
 if (i18nCheck.status !== 0) fail("i18n: " + i18nCheck.stdout.split("\n").filter(l => l.startsWith("✗")).join("; "));
 
 // JS syntax (Node detects ES module syntax automatically)
-for (const f of ["js/app.js", "js/prayer.js", "js/prayer-calc.js", "../scripts/build-adhan.js", "../scripts/check-prayer.js", "js/quran.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "../scripts/build-dua.js", "js/kutub.js", "js/videos.js", "js/tajweed.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "../scripts/build-guide.js", "../scripts/guide-source.js", "js/mawasim.js", "js/jadwa.js", "../scripts/build-mawasim.js", "js/shabab.js", "../scripts/build-shabab.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "../scripts/build-tajweed.js", "../scripts/tajweed-source.js", "../scripts/lib/glyphs.js", "../scripts/build-qaida.js", "../scripts/qaida-source.js", "../scripts/build-mutun.js", "../scripts/build-qiraat.js", "../scripts/qiraat-source.js", "../scripts/check-qiraat.mjs", "../scripts/build-series.js", "../scripts/build-tafsir-index.js", "../scripts/build-asma.js", "../scripts/build-kutub.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "sw.js", "../scripts/build-hadith-index.js", "../scripts/build-mushaf-pages.js", "../scripts/build-mushaf-ayat.js", "../scripts/build-mushaf-colors.js", "../scripts/serve.js", "../scripts/build-quran.js", "../scripts/check-radios.js", "../scripts/check-i18n.js", "../scripts/build-hisn-en.js", "../scripts/i18n-source.js", "../scripts/measure-audio.js", "../scripts/fetch-fonts.js", "../scripts/check-sources.js", "../scripts/build-mirror.js", "../scripts/build-site.js", "../scripts/make-og.js", "../scripts/headless.js", "../scripts/make-store.js",
+for (const f of ["js/app.js", "js/prayer.js", "js/prayer-calc.js", "../scripts/build-adhan.js", "../scripts/check-prayer.js", "js/quran.js", "js/hadith.js", "js/tafsir.js", "js/asma.js", "js/dua.js", "../scripts/build-dua.js", "js/kutub.js", "js/videos.js", "js/tajweed.js", "js/clip.js", "js/glyphs.js", "js/qaida.js", "js/arabic.js", "js/guide.js", "../scripts/build-guide.js", "../scripts/guide-source.js", "../scripts/guide-stories.js", "js/mawasim.js", "js/jadwa.js", "../scripts/build-mawasim.js", "js/shabab.js", "../scripts/build-shabab.js", "js/mutun.js", "js/qiraat.js", "js/qdiff.js", "js/hifz.js", "../scripts/build-tajweed.js", "../scripts/tajweed-source.js", "../scripts/lib/glyphs.js", "../scripts/build-qaida.js", "../scripts/qaida-source.js", "../scripts/build-mutun.js", "../scripts/build-qiraat.js", "../scripts/qiraat-source.js", "../scripts/check-qiraat.mjs", "../scripts/build-series.js", "../scripts/build-tafsir-index.js", "../scripts/build-asma.js", "../scripts/build-kutub.js", "js/i18n.js", "js/offline.js", "js/mirror.js", "sw.js", "../scripts/build-hadith-index.js", "../scripts/build-mushaf-pages.js", "../scripts/build-mushaf-ayat.js", "../scripts/build-mushaf-colors.js", "../scripts/serve.js", "../scripts/build-quran.js", "../scripts/check-radios.js", "../scripts/check-i18n.js", "../scripts/build-hisn-en.js", "../scripts/i18n-source.js", "../scripts/measure-audio.js", "../scripts/fetch-fonts.js", "../scripts/check-sources.js", "../scripts/build-mirror.js", "../scripts/build-site.js", "../scripts/make-og.js", "../scripts/headless.js", "../scripts/make-store.js",
   "../push/src/index.js", "../push/src/webpush.js", "../push/src/schedule.js", "../push/keys.js", "../push/test.js",
   "js/faqih.js", "js/fihris-words.js", "../scripts/build-fihris.mjs", "../scripts/fihris-test.mjs", "../scripts/faqih-chunk.mjs", "../scripts/faqih-test.mjs", "../scripts/build-faqih.mjs", "../faqih/src/index.js", "../faqih/src/prompt.js", "../faqih/src/verify.js", "../faqih/src/llm.js", "../faqih/test.js"]) {
   const r = spawnSync(process.execPath, ["--check", path.join(root, f)], { encoding: "utf8" });
