@@ -3,7 +3,9 @@
 // hadith (book, number and section, opened in the hadith reader), adhkar (numbers in data/hisn.json) and the reviewed
 // books of IslamHouse.com per language. The words are in guide/<lang>.json, one file per interface language (Arabic is
 // the original, English the reference; a missing text falls back to English).
-//   Kids: units of questions and answers (the answer shows on a tap), then a quiz that earns stars (LS "guide".stars).
+//   Kids: units of questions and answers (the answer shows on a tap), then a quiz that earns stars (LS "guide".stars);
+//   the stories of the prophets (#/kids/qasas), each in short parts with its verses, what we learn and a quiz; and the
+//   children's video series by topic (#/kids/watch), read from the videos page (js/videos.js).
 //   A Muslim's day: the new Muslim's first steps (short lessons marked done), and «My day», a checklist of the day in
 //   three levels with the last seven days, the days kept in a row and a private note (all in LS "guide", on the device).
 
@@ -12,8 +14,8 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 const KEEP_DAYS = 120;
 
 export function setupGuide(ctx) {
-  const { view, $, esc, icon, t, num, sep, getLang, languageName, LS, Q, toast, setHeader, setNav, version, adhkar } = ctx;
-  // stars: { unit: best first-try score }; done: { step: day marked }; last: the step opened last; lv: the day's level;
+  const { view, $, esc, icon, t, num, sep, getLang, languageName, LS, Q, toast, setHeader, setNav, version, adhkar, videos } = ctx;
+  // stars: { unit: best first-try score, "s.<story>": the same for a story }; done: { step: day marked }; last: the step opened last; lv: the day's level;
   // log: { "YYYY-MM-DD": { d: [item ids done], n: note } }.
   const state = Object.assign({ v: 1, stars: {}, done: {}, last: null, lv: 1, log: {} }, LS.get("guide", {}));
   const save = () => LS.set("guide", state);
@@ -118,20 +120,30 @@ export function setupGuide(ctx) {
   // =====================================================================================================
   const unitIndex = id => DATA.kids.findIndex(u => u.id === id);
   const starsOf = u => Math.min(u.quiz, state.stars[u.id] || 0);
+  const storyIndex = id => (DATA.stories || []).findIndex(s => s.id === id);
+  const storyStars = s => Math.min(s.quiz, state.stars["s." + s.id] || 0);
   const starRow = (n, total) => `<span class="g-stars" aria-label="${esc(tx("ui.stars", { n, total }))}">${Array.from({ length: total }, (_, i) => icon(i < n ? "star-f" : "star")).join("")}</span>`;
 
   async function renderKids() {
     setNav("more"); setHeader(t("kids.title"), { back: true }); const hash = location.hash; view.innerHTML = loading();
     try { await load(); } catch (e) { if (!stale(hash)) failed(e, renderKids); return; }
     if (stale(hash)) return;
-    const got = DATA.kids.reduce((n, u) => n + starsOf(u), 0), total = DATA.kids.reduce((n, u) => n + u.quiz, 0);
+    const stories = DATA.stories || [], sGot = stories.reduce((n, s) => n + storyStars(s), 0), sTotal = stories.reduce((n, s) => n + s.quiz, 0);
+    const got = DATA.kids.reduce((n, u) => n + starsOf(u), 0) + sGot, total = DATA.kids.reduce((n, u) => n + u.quiz, 0) + sTotal;
+    const more = [["#/qaida", "school", "qaida.title"], ["#/hifz", "quran", "hifz.title"], ...(isAr() ? [] : [["#/arabic", "translate", "arabic.title"]])];
     view.innerHTML = `
       <section class="hero g-hero kids"><h2>${esc(t("kids.title"))}</h2><p>${esc(tx("ui.kidsIntro"))}</p>
         <div class="g-total">${icon("star-f")}<b>${esc(tx("ui.stars", { n: got, total }))}</b></div></section>
       ${note()}
+      <div class="g-tiles">
+        <a class="g-tile c1" href="#/kids/qasas"><div class="ic">${icon("book")}</div><b>${esc(tx("ui.stories"))}</b><span>${esc(tx("ui.storiesCount", { n: stories.length }))}</span><small>${icon("star-f")} ${esc(tx("ui.dayProgress", { n: sGot, total: sTotal }))}</small></a>
+        <a class="g-tile c2" href="#/kids/watch"><div class="ic">${icon("video")}</div><b>${esc(tx("ui.watch"))}</b><span>${esc(tx("ui.watchIntro"))}</span></a>
+      </div>
       <h2 class="section-title">${esc(tx("ui.units"))}</h2>
       <div class="g-units">${DATA.kids.map((u, i) => `<a class="g-unit c${i % 6}" href="#/kids/${u.id}"><div class="ic">${icon(u.icon)}</div>
         <div class="g-unit-t"><small>${esc(tx("ui.unitN", { n: i + 1 }))}</small><b>${esc(tx(`k.${u.id}.t`))}</b><span>${esc(tx(`k.${u.id}.s`))}</span></div>${starRow(starsOf(u), u.quiz)}</a>`).join("")}</div>
+      <h2 class="section-title">${esc(tx("ui.moreKids"))}</h2>
+      <div class="list">${more.map(([href, ic, key]) => `<a href="${href}"><div class="num">${icon(ic)}</div><div class="lbl">${esc(t(key))}</div>${icon("back", "chev")}</a>`).join("")}</div>
       <details class="g-details"><summary>${icon("people")}<span>${esc(tx("ui.parents"))}</span></summary><div class="g-text">${paras(tx("ui.parentsText"))}</div></details>
       ${booksHtml("kids")}
       ${sourceNote()}`;
@@ -151,8 +163,7 @@ export function setupGuide(ctx) {
       <div class="g-unit-head c${i % 6}"><div class="ic">${icon(u.icon)}</div><div><small>${esc(tx("ui.unitN", { n: i + 1 }))}${sep()}${esc(tx("ui.cardsCount", { n: u.cards.length }))}</small><h2>${esc(tx(`${k}.t`))}</h2><p>${esc(tx(`${k}.s`))}</p></div></div>
       <div class="more-row"><button class="btn ghost small" id="g-all">${esc(tx("ui.showAll"))}</button></div>
       ${u.cards.map(card).join("")}
-      <section class="g-sec g-quiz" id="g-quiz"><h3>${icon("star-f")}<span>${esc(tx("ui.quiz"))}</span>${starRow(starsOf(u), u.quiz)}</h3>
-        <div id="g-stage"><p>${esc(tx("ui.quizHint"))}</p><div class="more-row"><button class="btn" id="g-start">${icon("play")} ${esc(tx("ui.quizStart"))}</button></div></div></section>
+      ${quizHtml(starsOf(u), u.quiz)}
       <div class="tj-nav g-nav">
         ${prev ? `<a class="btn ghost" href="#/kids/${prev.id}">${icon("back", "dir")} ${esc(tx(`k.${prev.id}.t`))}</a>` : `<a class="btn ghost" href="#/kids">${esc(tx("ui.allUnits"))}</a>`}
         ${next ? `<a class="btn ghost" href="#/kids/${next.id}">${esc(tx(`k.${next.id}.t`))} ${icon("back", "flip")}</a>` : `<a class="btn ghost" href="#/kids">${esc(tx("ui.allUnits"))}</a>`}
@@ -164,21 +175,27 @@ export function setupGuide(ctx) {
     view.querySelectorAll(".g-card").forEach(sec => { sec.querySelector(".g-q-row").onclick = () => open(sec, !sec.classList.contains("open")); });
     let all = false;
     $("#g-all").onclick = e => { all = !all; view.querySelectorAll(".g-card").forEach(sec => open(sec, all)); e.currentTarget.textContent = tx(all ? "ui.hideAll" : "ui.showAll"); };
+    quiz(k, u.quiz, u.id, next ? `<a class="btn" href="#/kids/${next.id}">${esc(tx("ui.nextUnit"))} ${icon("back", "flip")}</a>` : `<a class="btn" href="#/kids">${esc(tx("ui.allUnits"))}</a>`);
+  }
 
-    // The quiz: one question at a time, its three answers in a new order each time; a star for each first-try answer.
+  // The quiz of a unit or a story (k: the key of its texts; id: where its stars are kept): one question at a time, its
+  // three answers in a new order each time; a star for each first-try answer. onward: the button shown at the end.
+  const quizHtml = (stars, total) => `<section class="g-sec g-quiz" id="g-quiz"><h3>${icon("star-f")}<span>${esc(tx("ui.quiz"))}</span>${starRow(stars, total)}</h3>
+        <div id="g-stage"><p>${esc(tx("ui.quizHint"))}</p><div class="more-row"><button class="btn" id="g-start">${icon("play")} ${esc(tx("ui.quizStart"))}</button></div></div></section>`;
+  function quiz(k, total, id, onward) {
     const stage = $("#g-stage"); let at = 0, score = 0, first = true;
     const shuffle = a => { for (let j = a.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [a[j], a[r]] = [a[r], a[j]]; } return a; };
     const ask = () => {
-      if (at >= u.quiz) {
-        if (score > (state.stars[u.id] || 0)) { state.stars[u.id] = score; save(); }
-        stage.innerHTML = `<div class="g-result">${starRow(score, u.quiz)}<b>${esc(tx("ui.quizDone"))}</b><span>${esc(tx("ui.quizScore", { n: score, total: u.quiz }))}</span></div>
-          <div class="more-row g-row"><button class="btn ghost" id="g-again">${icon("reset")} ${esc(tx("ui.again"))}</button>${next ? `<a class="btn" href="#/kids/${next.id}">${esc(tx("ui.nextUnit"))} ${icon("back", "flip")}</a>` : `<a class="btn" href="#/kids">${esc(tx("ui.allUnits"))}</a>`}</div>`;
+      if (at >= total) {
+        if (score > (state.stars[id] || 0)) { state.stars[id] = score; save(); }
+        stage.innerHTML = `<div class="g-result">${starRow(score, total)}<b>${esc(tx("ui.quizDone"))}</b><span>${esc(tx("ui.quizScore", { n: score, total }))}</span></div>
+          <div class="more-row g-row"><button class="btn ghost" id="g-again">${icon("reset")} ${esc(tx("ui.again"))}</button>${onward}</div>`;
         $("#g-again").onclick = () => { at = 0; score = 0; ask(); };
-        const head = $("#g-quiz h3 .g-stars"); if (head) head.outerHTML = starRow(starsOf(u), u.quiz);
+        const head = $("#g-quiz h3 .g-stars"); if (head) head.outerHTML = starRow(Math.min(total, state.stars[id] || 0), total);
         return;
       }
       first = true; const z = `${k}.z${at + 1}`;
-      stage.innerHTML = `<div class="g-count">${esc(tx("ui.quizOf", { n: at + 1, total: u.quiz }))}</div><p class="g-zq">${rich(tx(`${z}.q`))}</p>
+      stage.innerHTML = `<div class="g-count">${esc(tx("ui.quizOf", { n: at + 1, total }))}</div><p class="g-zq">${rich(tx(`${z}.q`))}</p>
         <div class="g-opts">${shuffle([0, 1, 2]).map(o => `<button class="g-opt" data-o="${o}">${rich(tx(`${z}.${o}`))}</button>`).join("")}</div>
         <div class="g-fb" id="g-fb" aria-live="polite"></div>`;
       stage.querySelectorAll(".g-opt").forEach(b => { b.onclick = () => {
@@ -192,6 +209,68 @@ export function setupGuide(ctx) {
       }; });
     };
     $("#g-start").onclick = () => { at = 0; score = 0; ask(); $("#g-quiz").scrollIntoView({ block: "nearest" }); };
+  }
+
+  // ---------- قصص الأنبياء ----------
+  async function renderStories() {
+    setNav("more"); setHeader(t("kids.title"), { back: true }); const hash = location.hash; view.innerHTML = loading();
+    try { await load(); } catch (e) { if (!stale(hash)) failed(e, renderStories); return; }
+    if (stale(hash)) return;
+    setHeader(tx("ui.stories"), { back: true });
+    const all = DATA.stories || [], got = all.reduce((n, s) => n + storyStars(s), 0), total = all.reduce((n, s) => n + s.quiz, 0);
+    view.innerHTML = `${note()}
+      <div class="g-unit-head c1"><div class="ic">${icon("book")}</div><div><small>${esc(tx("ui.storiesCount", { n: all.length }))}${sep()}${esc(tx("ui.stars", { n: got, total }))}</small><h2>${esc(tx("ui.stories"))}</h2><p>${esc(tx("ui.storiesIntro"))}</p></div></div>
+      <div class="g-units g-stories">${all.map((s, i) => `<a class="g-unit c${i % 6}" href="#/kids/qasas/${s.id}"><div class="ic g-no">${esc(num(i + 1))}</div>
+        <div class="g-unit-t"><small>${esc(tx("ui.storyN", { n: i + 1 }))}</small><b>${esc(tx(`s.${s.id}.t`))}</b><span>${esc(tx(`s.${s.id}.s`))}</span></div>${starRow(storyStars(s), s.quiz)}</a>`).join("")}</div>
+      <div class="tj-nav g-nav"><a class="btn ghost" href="#/kids">${icon("back", "dir")} ${esc(t("kids.title"))}</a><a class="btn ghost" href="#/kids/watch">${esc(tx("ui.watch"))} ${icon("back", "flip")}</a></div>
+      ${sourceNote()}`;
+  }
+
+  async function renderStory(id) {
+    setNav("more"); setHeader(t("kids.title"), { back: true }); const hash = location.hash; view.innerHTML = loading();
+    try { await load(); } catch (e) { if (!stale(hash)) failed(e, () => renderStory(id)); return; }
+    if (stale(hash)) return;
+    const i = storyIndex(id); if (i < 0) { location.replace("#/kids/qasas"); return; }
+    const s = DATA.stories[i], prev = DATA.stories[i - 1], next = DATA.stories[i + 1], k = `s.${s.id}`;
+    setHeader(tx("ui.stories"), { back: true });
+    view.innerHTML = `${note()}
+      <div class="g-unit-head c${i % 6}"><div class="ic g-no">${esc(num(i + 1))}</div><div><small>${esc(tx("ui.storyN", { n: i + 1 }))}</small><h2>${esc(tx(`${k}.t`))}</h2><p>${esc(tx(`${k}.s`))}</p></div></div>
+      ${s.parts.map(x => `<section class="g-sec g-part"><h3><span>${rich(tx(`${k}.${x.id}.h`))}</span></h3>${paras(tx(`${k}.${x.id}.p`))}${evidenceHtml(x.ev)}</section>`).join("")}
+      <section class="g-sec g-learn"><h3>${icon("check")}<span>${esc(tx("ui.lessons"))}</span></h3>${list(tx(`${k}.l`))}</section>
+      ${quizHtml(storyStars(s), s.quiz)}
+      <div id="g-watch"></div>
+      <div class="tj-nav g-nav">
+        ${prev ? `<a class="btn ghost" href="#/kids/qasas/${prev.id}">${icon("back", "dir")} ${esc(tx(`s.${prev.id}.t`))}</a>` : `<a class="btn ghost" href="#/kids/qasas">${esc(tx("ui.allStories"))}</a>`}
+        ${next ? `<a class="btn ghost" href="#/kids/qasas/${next.id}">${esc(tx(`s.${next.id}.t`))} ${icon("back", "flip")}</a>` : `<a class="btn ghost" href="#/kids/qasas">${esc(tx("ui.allStories"))}</a>`}
+      </div>
+      ${trSource()}${sourceNote()}`;
+    wire(view, hash);
+    quiz(k, s.quiz, "s." + s.id, next ? `<a class="btn" href="#/kids/qasas/${next.id}">${esc(tx("ui.nextStory"))} ${icon("back", "flip")}</a>` : `<a class="btn" href="#/kids/qasas">${esc(tx("ui.allStories"))}</a>`);
+    // The children's video series that tell the same story (when the list of series can be read).
+    if (s.watch?.length) videos().list().then(all => {
+      const rows = s.watch.map(v => all.find(x => x.id === v)).filter(Boolean), box = $("#g-watch");
+      if (stale(hash) || !box || !rows.length) return;
+      box.innerHTML = `<h2 class="section-title">${esc(tx("ui.watchStory"))}</h2><div class="list vlist">${rows.map(videos().row).join("")}</div>`;
+    }).catch(() => {});
+  }
+
+  // ---------- شاهد وتعلّم: the children's video series, by topic ----------
+  async function renderWatch() {
+    setNav("more"); setHeader(t("kids.title"), { back: true }); const hash = location.hash; view.innerHTML = loading(); let all;
+    try { await load(); all = await videos().list(); } catch (e) { if (!stale(hash)) failed(e, renderWatch); return; }
+    if (stale(hash)) return;
+    setHeader(tx("ui.watch"), { back: true });
+    const row = videos().row, of = tp => all.filter(v => v.group === "kids" && v.topic === tp);
+    const sec = (name, rows) => rows.length ? `<h2 class="section-title">${esc(name)}</h2><div class="list vlist">${rows.map(row).join("")}</div>` : "";
+    const family = (DATA.watch?.family || []).map(v => all.find(x => x.id === v)).filter(Boolean);
+    view.innerHTML = `
+      <div class="g-unit-head c2"><div class="ic">${icon("video")}</div><div><h2>${esc(tx("ui.watch"))}</h2><p>${esc(tx("ui.watchIntro"))}</p></div></div>
+      ${sec(tx("ui.topicLang"), of("lang"))}
+      ${isAr() ? "" : `<p class="info">${icon("translate")}<span>${esc(t("media.arabicOnly"))}</span></p>`}
+      ${(DATA.watch?.topics || []).map(tp => sec(tx("ui.topic" + tp[0].toUpperCase() + tp.slice(1)), of(tp))).join("")}
+      ${sec(tx("ui.topicFamily"), family)}
+      <div class="tj-nav g-nav"><a class="btn ghost" href="#/kids">${icon("back", "dir")} ${esc(t("kids.title"))}</a><a class="btn ghost" href="#/kids/qasas">${esc(tx("ui.stories"))} ${icon("back", "flip")}</a></div>
+      <p class="source-note">${esc(tx("ui.watchNote"))}</p>`;
   }
 
   // =====================================================================================================
@@ -302,7 +381,11 @@ export function setupGuide(ctx) {
   }
 
   return {
-    kids(parts) { return parts[0] ? renderUnit(parts[0]) : renderKids(); },
+    kids(parts) {
+      if (parts[0] === "qasas") return parts[1] ? renderStory(parts[1]) : renderStories();
+      if (parts[0] === "watch") return renderWatch();
+      return parts[0] ? renderUnit(parts[0]) : renderKids();
+    },
     muslim(parts) {
       if (parts[0] === "day") return renderDay();
       if (parts[0] === "step" && parts[1]) return renderStep(parts[1]);

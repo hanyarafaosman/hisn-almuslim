@@ -6,7 +6,7 @@
 //   www/guide/ar.json, www/guide/en.json   the texts (the other languages are translations of en.json, same keys)
 // Usage: node scripts/build-guide.js            (keeps the list of books of the present guide.json)
 //        node scripts/build-guide.js --books    (asks IslamHouse again for the books)
-//        node scripts/build-guide.js --menu     (copies menu.kids / menu.muslim of every www/guide/<lang>.json into www/i18n)
+//        node scripts/build-guide.js --menu     (copies menu.kids / menu.muslim / menu.mediaKids of every www/guide/<lang>.json into www/i18n)
 //        node scripts/build-guide.js --split DIR   (writes the English and Arabic texts in parts, for translators)
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
@@ -17,7 +17,7 @@ const API_SHA = "df57907be35291c91ad6a6691180e22ca9920784"; // as in scripts/bui
 const HADITH = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@${API_SHA}`;
 const QURAN = "https://api.quran.com/api/v4/quran/verses/imlaei";
 const IH = "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy"; // the public key from the IslamHouse API documentation
-const { kids, steps, day, ui } = require("./guide-source.js");
+const { kids, steps, day, ui, stories, watch } = require("./guide-source.js");
 const LANGS = fs.readdirSync(path.join(WWW, "i18n")).filter(f => f.endsWith(".json")).map(f => f.replace(".json", ""));
 const args = process.argv.slice(2);
 
@@ -130,7 +130,7 @@ async function books() {
 const hisn = readJson(path.join(WWW, "data", "hisn.json"));
 const dhikr = new Map(hisn.categories.flatMap(c => c.items.map(i => [i.id, c.id])));
 const i18nEn = readJson(path.join(WWW, "i18n", "en.json"));
-const ROUTES = /^#\/(cat\/\d+(\?p=(morning|evening))?|prayer|qibla|quran|listen|hifz|qaida|arabic(\/surah\/\d+)?|asma|tasbih|hijri|hadith\/[a-z]+|muslim(\/day|\/step\/[a-z]+)?|kids)$/;
+const ROUTES = /^#\/(cat\/\d+(\?p=(morning|evening))?|prayer|qibla|quran|listen|hifz|qaida|arabic(\/surah\/\d+)?|asma|tasbih|hijri|hadith\/[a-z]+|muslim(\/day|\/step\/[a-z]+)?|kids(\/qasas(\/[a-z]+)?|\/watch)?|videos(\/[a-z0-9-]+)?|tajweed)$/;
 const ICONS = new Set([...fs.readFileSync(path.join(WWW, "index.html"), "utf8").matchAll(/id="i-([a-z0-9-]+)"/g)].map(m => m[1]));
 const texts = { ar: {}, en: {} };
 const put = (key, pair) => {
@@ -167,7 +167,9 @@ const prune = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 
 
 async function main() {
   if (args[0] === "--menu") return menu();
-  ids(kids, "kids"); ids(steps, "steps"); ids(day, "day");
+  ids(kids, "kids"); ids(steps, "steps"); ids(day, "day"); ids(stories, "stories");
+  // #/kids/qasas and #/kids/watch are pages of their own: no unit may take their address.
+  if (kids.some(u => u.id === "qasas" || u.id === "watch")) bad("kids: a unit cannot be named qasas or watch");
   out.kids = [];
   for (const u of kids) {
     const k = `k.${u.id}`; put(`${k}.t`, u.t); put(`${k}.s`, u.s); ids(u.cards, k);
@@ -184,6 +186,33 @@ async function main() {
     });
     out.kids.push({ id: u.id, icon: u.icon, cards, quiz: u.quiz.length });
   }
+  // The stories of the prophets: parts (a heading and a paragraph, with their verses), what we learn, and a quiz.
+  const series = new Map(readJson(path.join(WWW, "data", "videos.json")).series.map(s => [s.id, s]));
+  out.stories = [];
+  for (const s of stories) {
+    const k = `s.${s.id}`; put(`${k}.t`, s.t); put(`${k}.s`, s.s); put(`${k}.l`, s.learn); ids(s.parts, k);
+    const parts = [];
+    for (const x of s.parts) {
+      put(`${k}.${x.id}.h`, x.h); put(`${k}.${x.id}.p`, x.p);
+      if ((x.ev || []).some(e => !e.startsWith("q "))) bad(`${k}.${x.id}: a story's evidence is verses only`);
+      parts.push(prune({ id: x.id, ev: await evidence(x.ev, `${k}.${x.id}`) }));
+    }
+    s.quiz.forEach((z, i) => {
+      put(`${k}.z${i + 1}.q`, z.q);
+      if (z.o.length !== 3) bad(`${k}.z${i + 1}: three options expected`);
+      z.o.forEach((o, j) => put(`${k}.z${i + 1}.${j}`, o));
+    });
+    for (const id of s.watch || []) if (series.get(id)?.group !== "kids") bad(`${k}: ${id} is not a children's video series`);
+    out.stories.push(prune({ id: s.id, parts, quiz: s.quiz.length, watch: s.watch }));
+  }
+  // The video series of the kids' corner, by topic (www/data/videos.json, scripts/build-series.js).
+  for (const tp of watch.topics) {
+    if (!(("ui.topic" + tp[0].toUpperCase() + tp.slice(1)) in ui)) bad(`watch: no name for the topic ${tp}`);
+    if (![...series.values()].some(v => v.group === "kids" && v.topic === tp)) bad(`watch: no video series in the topic ${tp}`);
+  }
+  for (const v of series.values()) if (v.group === "kids" && v.topic !== "lang" && !watch.topics.includes(v.topic)) bad(`watch: the series ${v.id} has the unknown topic ${v.topic}`);
+  for (const id of watch.family) if (!series.has(id)) bad(`watch: no video series ${id}`);
+  out.watch = watch;
   out.steps = [];
   for (const s of steps) {
     const k = `m.${s.id}`; put(`${k}.t`, s.t); put(`${k}.s`, s.s); put(`${k}.todo`, s.todo); ids(s.secs, k);
@@ -220,7 +249,7 @@ async function main() {
   writeJson(path.join(WWW, "guide", "ar.json"), texts.ar, true); writeJson(path.join(WWW, "guide", "en.json"), texts.en, true);
   if (args[0] === "--split") split(args[1]);
   const words = Object.values(texts.en).join(" ").split(/\s+/).length;
-  console.log(`✓ ${out.kids.length} units (${out.kids.reduce((n, u) => n + u.cards.length, 0)} cards, ${out.kids.reduce((n, u) => n + u.quiz, 0)} quiz questions), ${out.steps.length} steps, ${out.day.reduce((n, p) => n + p.items.length, 0)} day items`);
+  console.log(`✓ ${out.kids.length} units (${out.kids.reduce((n, u) => n + u.cards.length, 0)} cards, ${out.kids.reduce((n, u) => n + u.quiz, 0)} quiz questions), ${out.stories.length} stories, ${out.steps.length} steps, ${out.day.reduce((n, p) => n + p.items.length, 0)} day items`);
   console.log(`  ${Object.keys(texts.en).length} texts (${words} English words), ${Object.keys(out.verses).length} verse references, ${out.hadith.length} hadith:`);
   console.log(table.join("\n"));
   console.log(`  books: kids in ${Object.keys(out.books.kids).length} languages, new Muslims in ${Object.keys(out.books.muslim).length}`);
@@ -230,8 +259,8 @@ async function main() {
 
 // The texts in parts (kids, steps, the rest), English and Arabic side by side for the translators.
 function split(dir) {
-  const part = k => k.startsWith("k.") ? "kids" : k.startsWith("m.") ? "muslim" : "ui";
-  for (const name of ["kids", "muslim", "ui"]) for (const l of ["en", "ar"])
+  const part = k => k.startsWith("k.") ? "kids" : k.startsWith("s.") ? "stories" : k.startsWith("m.") ? "muslim" : "ui";
+  for (const name of ["kids", "stories", "muslim", "ui"]) for (const l of ["en", "ar"])
     writeJson(path.join(dir, `${name}.${l}.json`), Object.fromEntries(Object.entries(texts[l]).filter(([k]) => part(k) === name)), true);
 }
 
@@ -241,7 +270,7 @@ function menu() {
     const g = path.join(WWW, "guide", l + ".json"); if (!fs.existsSync(g)) { console.log(`- ${l}: no texts yet`); continue; }
     const t = readJson(g), f = path.join(WWW, "i18n", l + ".json"); let s = fs.readFileSync(f, "utf8");
     const eol = s.includes("\r\n") ? "\r\n" : "\n", have = JSON.parse(s);
-    const add = [["kids.title", t["menu.kids"]], ["muslim.title", t["menu.muslim"]]].filter(([k, v]) => v && !(k in have));
+    const add = [["kids.title", t["menu.kids"]], ["muslim.title", t["menu.muslim"]], ["media.kids", t["menu.mediaKids"]]].filter(([k, v]) => v && !(k in have));
     if (!add.length) continue;
     const end = s.lastIndexOf("}"), body = s.slice(0, end).replace(/\s+$/, "");
     const indent = (/\n([ \t]+)"/.exec(s) || [, "  "])[1];
