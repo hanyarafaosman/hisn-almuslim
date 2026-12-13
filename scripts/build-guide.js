@@ -17,7 +17,7 @@ const API_SHA = "df57907be35291c91ad6a6691180e22ca9920784"; // as in scripts/bui
 const HADITH = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@${API_SHA}`;
 const QURAN = "https://api.quran.com/api/v4/quran/verses/imlaei";
 const IH = "https://api3.islamhouse.com/v3/paV29H2gm56kvLPy"; // the public key from the IslamHouse API documentation
-const { kids, steps, day, ui, stories, watch } = require("./guide-source.js");
+const { kids, steps, day, ui, stories, watch, games } = require("./guide-source.js");
 const LANGS = fs.readdirSync(path.join(WWW, "i18n")).filter(f => f.endsWith(".json")).map(f => f.replace(".json", ""));
 const args = process.argv.slice(2);
 
@@ -168,8 +168,8 @@ const prune = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 
 async function main() {
   if (args[0] === "--menu") return menu();
   ids(kids, "kids"); ids(steps, "steps"); ids(day, "day"); ids(stories, "stories");
-  // #/kids/qasas and #/kids/watch are pages of their own: no unit may take their address.
-  if (kids.some(u => u.id === "qasas" || u.id === "watch")) bad("kids: a unit cannot be named qasas or watch");
+  // #/kids/qasas, #/kids/watch and #/kids/games are pages of their own: no unit may take their address.
+  if (kids.some(u => ["qasas", "watch", "games"].includes(u.id))) bad("kids: a unit cannot be named qasas, watch or games");
   out.kids = [];
   for (const u of kids) {
     const k = `k.${u.id}`; put(`${k}.t`, u.t); put(`${k}.s`, u.s); ids(u.cards, k);
@@ -213,6 +213,19 @@ async function main() {
   for (const v of series.values()) if (v.group === "kids" && v.topic !== "lang" && !watch.topics.includes(v.topic)) bad(`watch: the series ${v.id} has the unknown topic ${v.topic}`);
   for (const id of watch.family) if (!series.has(id)) bad(`watch: no video series ${id}`);
   out.watch = watch;
+  // The learning games (scripts/guide-games.js): what they ask about is already in the lessons, and the short surahs
+  // of «which verse comes next?» are copied whole, like the verses of the evidence.
+  const storyAt = id => stories.findIndex(s => s.id === id);
+  ids(games.order, "games.order");
+  for (const o of games.order) {
+    if (!((`ui.set${o.id[0].toUpperCase() + o.id.slice(1)}`) in ui)) bad(`games: no name for the set ${o.id}`);
+    if (o.list ? !((texts.ar[o.list] || "").split("\n").length >= 3) : !(o.stories?.length >= o.pick && o.pick >= 3)) bad(`games: nothing to put in order in the set ${o.id}`);
+    if (o.stories && o.stories.map(storyAt).some((x, i, a) => x < 0 || (i && x <= a[i - 1]))) bad(`games: the stories of the set ${o.id} must follow the order of the stories`);
+  }
+  if (!(games.pairs >= 3 && games.pairs <= stories.length) || !(games.questions >= 3) || !(games.lives >= 1)) bad("games: the sizes of the rounds do not fit");
+  if (games.letters.length < games.rounds || games.letters.some(x => !/^[ء-ي]{3,}$/.test(x) || new Set(x).size !== x.length)) bad("games: groups of three Arabic letters or more, a group for each round");
+  for (const s of games.surahs) { const ref = `${s}:1-${VERSES[s - 1]}`; const v = await verses(ref); if (v) out.verses[ref] = v; if (!(VERSES[s - 1] >= 3)) bad(`games: surah ${s} is too short`); }
+  out.games = { ...games, surahs: games.surahs.map(s => [s, VERSES[s - 1]]) };
   out.steps = [];
   for (const s of steps) {
     const k = `m.${s.id}`; put(`${k}.t`, s.t); put(`${k}.s`, s.s); put(`${k}.todo`, s.todo); ids(s.secs, k);
