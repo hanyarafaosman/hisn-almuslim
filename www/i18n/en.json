@@ -1142,6 +1142,8 @@
  "mushaf.ed1421": "Madinah print, 1421 AH",
  "mushaf.edtajweed": "Colour-coded Tajweed (Madinah print, 1421 AH)",
  "mushaf.tajweedNote": "Tajweed rules in colour, in the fonts of the King Fahd Complex and Dar Al-Maarifah. Some browsers, such as Safari, may not show the colours.",
+ "mushaf.edshamarly": "Shamarly print (Egypt)",
+ "mushaf.shamarlyNote": "The Mushaf widely used in Egypt, with the pages and page numbers of the printed book. Its pages are pictures.",
  "mushaf.display": "Print and colours",
  "mushaf.jalala": "Colour the name of Allah",
  "mushaf.jalalaNote": "The name “Allah” is shown in red on the printed pages (places: {n})",
@@ -1165,6 +1167,7 @@
  "mushaf.openPage": "Show the printed page",
  "mushaf.fontNeedsNet": "This page’s font isn’t saved on the device. Connect to the internet once to show it, or save the print from Offline content.",
  "mushaf.source": "Pages and fonts match the King Fahd Glorious Quran Printing Complex print (Hafs), via Quran.com",
+ "mushaf.shamarlySource": "Pages of the Shamarly print (Hafs); page pictures and verse positions from Quran for Android",
  "mushaf.keepTitle": "Reading without internet",
  "mushaf.keepAsk": "To read the Mushaf without internet, save all the pages of this print on the device ({size})",
  "mushaf.keepSave": "Save the pages",
@@ -1331,6 +1334,7 @@
  "player.aya": "Verse {n}",
  "player.follow": "Follow the recited verse",
  "player.followOff": "Stopped following the recitation. To go back to the recited verse, tap the follow button in the player.",
+ "media.kids": "For children",
  "ch.1": "Supplications for when you wake up",
  "ch.2": "Invocation when getting dressed",
  "ch.3": "Invocation when putting on new clothes",
@@ -1462,6 +1466,5 @@
  "ch.129": "Repentance and seeking forgiveness",
  "ch.130": "The excellence of remembering Allah",
  "ch.131": "How the Prophet glorified Allah",
- "ch.132": "Types of goodness and good etiquette for community life",
- "media.kids": "For children"
+ "ch.132": "Types of goodness and good etiquette for community life"
 }

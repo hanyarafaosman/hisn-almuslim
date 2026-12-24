@@ -237,8 +237,8 @@ html[dir="ltr"] .switch.on::after { transform: translateX(20px); }
 
 /* ===== المصحف والاستماع والإذاعات ===== */
 :root { --paper: #fffdf7; --gold: #b8923a; --jalala: #c62828; }
-:root[data-theme="dark"] { --paper: #101b18; --gold: #d6b25e; --jalala: #ff7b72; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper: #101b18; --gold: #d6b25e; --jalala: #ff7b72; } }
+:root[data-theme="dark"] { --mpic: invert(.92) hue-rotate(180deg); --paper: #101b18; --gold: #d6b25e; --jalala: #ff7b72; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mpic: invert(.92) hue-rotate(180deg); --paper: #101b18; --gold: #d6b25e; --jalala: #ff7b72; } }
 
 .spinner { width: 34px; height: 34px; margin: 0 auto 12px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--primary); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -495,6 +495,19 @@ button.pill { cursor: pointer; gap: 6px; }
 .mpage .mline.mbasm { border-radius: 1.2cqw; transition: background .25s; }
 .mpage .mline span.sel { background: color-mix(in srgb, var(--primary) 20%, transparent); }
 .mpage .mline span.flash { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+/* طبعة مصوّرة (الشمرلي): صورة الصفحة بحبر على خلفية شفافة، وفوقها مستطيل لكل آية في كل سطر */
+.mpage.img { padding: 2.5cqw 3cqw; }
+.mpic { position: relative; }
+.mpic img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.mpic:not(.framed) img { filter: var(--mpic, none); clip-path: inset(0 0 .3% 0); } /* a hairline of the printed frame is left at the bottom of the pictures */
+.mpage.img:not(.ready) .mpic img { visibility: hidden; }
+.mpic.framed img { background: #fff; } /* the two decorated opening pages keep their colours at night */
+.mpic span { position: absolute; border-radius: 1.2cqw; transition: background .25s; }
+.mpage.tappable.ready .mpic span { cursor: pointer; }
+.mpic span.bm { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mpic span.play { background: color-mix(in srgb, var(--primary) 17%, transparent); }
+.mpic span.sel { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+.mpic span.flash { background: color-mix(in srgb, var(--accent) 38%, transparent); }
 .mslider { display: flex; align-items: center; gap: 10px; margin: 12px 4px; }
 .mslider input { flex: 1; min-width: 0; accent-color: var(--primary); height: 28px; }
 .mslider output { flex: none; min-width: 7.5em; text-align: end; color: var(--muted); font-size: .82rem; font-weight: 600; }
