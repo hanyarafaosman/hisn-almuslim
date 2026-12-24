@@ -4,8 +4,8 @@
 // Recitations and reciter radios: mp3quran.net API. Live and one-subject stations: data/radios.json (verified list).
 // Audio lesson series on the radio page: data/lessons.json (IslamHouse.com, scripts/build-series.js).
 
-import * as off from "./offline.js?v=1.50.0";
-import { mirrorOf } from "./mirror.js?v=1.50.0";
+import * as off from "./offline.js?v=1.52.0";
+import { mirrorOf } from "./mirror.js?v=1.52.0";
 
 const API = "https://www.mp3quran.net/api/v3";
 const QE = "https://quranenc.com/api/v1";
@@ -127,6 +127,7 @@ export function setupQuran(ctx) {
   let INDEX = null; const dataCache = new Map(); const fontsReady = new Map(); const searchIdx = new Map();
   async function loadIndex() {
     if (!INDEX) { const r = await fetch("quran/index.json"); if (!r.ok) throw new Error("HTTP " + r.status); INDEX = await r.json(); }
+    if (!SHAMARLY && (curEd() === "shamarly" || state.lastPage?.ed === "shamarly")) await loadShamarly();
     return INDEX;
   }
   const riw = id => INDEX.riwayat.find(r => r.id === id) || INDEX.riwayat[0];
@@ -720,11 +721,25 @@ export function setupQuran(ctx) {
   }
 
   // ---------- the printed Madinah pages of Hafs: page of every verse, quarters of a hizb (mushaf/ayat.json) ----------
-  let AYAT = null;
+  // The Shamarly print has pages of its own (2 to 522): mushaf/shamarly.json gives the first verse that starts on each.
+  // A verse's page (A.pageOf, pageNo) and a page's surah are those of the print in use.
+  let AYAT = null, SHAMARLY = null, shamarlyLoad = null;
+  const curEd = () => state.mushafEd || DEFAULT_ED;
+  // Optional, like the Tajweed print: without it the print is not offered.
+  function loadShamarly() {
+    return shamarlyLoad ||= fetch("mushaf/shamarly.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j => SHAMARLY = j).catch(() => shamarlyLoad = null);
+  }
+  function shamarlyPage(s, a) {
+    let lo = 0, hi = SHAMARLY.starts.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (before(s, a, ...SHAMARLY.starts[m])) hi = m - 1; else lo = m; }
+    return lo + SHAMARLY.first;
+  }
+  // The page of verse s:a of a riwayah, given its page in the Madinah print.
+  const pageNo = (meta, s, a, madinah) => meta.id === "hafs" && SHAMARLY && curEd() === "shamarly" ? shamarlyPage(s, a) : madinah;
   function loadAyat() {
     AYAT ||= fetch("mushaf/ayat.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j => {
       const page = new Map(); j.pages.forEach((runs, i) => runs.forEach(([s, a]) => { if (!page.has(s * 1000 + a)) page.set(s * 1000 + a, i + 1); }));
-      return { pages: j.pages, rub: j.rub, pageOf: (s, a) => page.get(s * 1000 + a) || 1 };
+      return { pages: j.pages, rub: j.rub, pageOf: (s, a, ed = curEd()) => ed === "shamarly" && SHAMARLY ? shamarlyPage(s, a) : page.get(s * 1000 + a) || 1 };
     }).catch(e => { AYAT = null; throw e; });
     return AYAT;
   }
@@ -762,13 +777,13 @@ export function setupQuran(ctx) {
   // The reading places: the printed page last read (state.lastPage, Hafs) and the verse last read in the reader of
   // each riwayah (state.places; state.last is the latest of them, and all that was kept before 1.43.0).
   const lastIn = rid => state.places?.[rid] ? { r: rid, ...state.places[rid] } : state.last?.r === rid ? state.last : null;
-  const surahOfPage = p => { let s = 1; riw("hafs").surahs.forEach((x, i) => { if (x[2] <= p) s = i + 1; }); return s; };
+  const surahOfPage = (p, ed = curEd()) => { const sh = ed === "shamarly" && SHAMARLY; let s = 1; riw("hafs").surahs.forEach((x, i) => { if ((sh ? shamarlyPage(i + 1, 1) : x[2]) <= p) s = i + 1; }); return s; };
   // Where reading continues. In the Mushaf (Hafs, what the Mushaf tab and the Home page open): the printed page for a
   // reader of the pages, otherwise the page or the verse, whichever was opened last. A place in another riwayah does
   // not move it: that riwayah's own index (renderHome with its id) continues from its own verse.
   function resumeInfo(rid = "hafs") {
     const v = lastIn(rid); const p = rid === "hafs" ? state.lastPage : null;
-    if (p && (wantsPages() || !v || (p.t || 0) >= (v.t || 0))) return { kind: "page", href: pageHref(p.ed, p.p), icon: "quran", text: `${t("quran.surah", { name: surahName(surahOfPage(p.p), riw("hafs")) })}${sep()}${t("quran.page", { n: p.p })}` };
+    if (p && (wantsPages() || !v || (p.t || 0) >= (v.t || 0))) return { kind: "page", href: pageHref(p.ed, p.p), icon: "quran", text: `${t("quran.surah", { name: surahName(surahOfPage(p.p, p.ed), riw("hafs")) })}${sep()}${t("quran.page", { n: p.p })}` };
     if (v) return { kind: "aya", href: `#/quran/${v.r}/${v.s}?a=${v.a}`, icon: "book", text: t("quran.position", { surah: surahName(v.s, riw(v.r)), aya: v.a, riwayah: rShort(riw(v.r)) }) };
     return null;
   }
@@ -804,7 +819,7 @@ export function setupQuran(ctx) {
     return (prev ? html + "</mark>" : html) + (tail ? esc(tail[0]) : "");
   }
   const chev = () => icon("back", "chev");
-  const surahRow = (meta, i, href, on) => { const [, count, page] = meta.surahs[i]; return `<a href="${href}" class="${on ? "on" : ""}"><div class="num">${num(i + 1)}</div><div class="lbl">${esc(surahName(i + 1, meta))}${isAr() ? "" : ` <span class="ar-name" lang="ar" dir="rtl">${esc(meta.surahs[i][0])}</span>`}<span class="sub">${esc(t("quran.surahMeta", { ayat: t("count.ayat", { n: count }), page }))}</span></div>${chev()}</a>`; };
+  const surahRow = (meta, i, href, on) => { const [, count, page] = meta.surahs[i]; return `<a href="${href}" class="${on ? "on" : ""}"><div class="num">${num(i + 1)}</div><div class="lbl">${esc(surahName(i + 1, meta))}${isAr() ? "" : ` <span class="ar-name" lang="ar" dir="rtl">${esc(meta.surahs[i][0])}</span>`}<span class="sub">${esc(t("quran.surahMeta", { ayat: t("count.ayat", { n: count }), page: pageNo(meta, i + 1, 1, page) }))}</span></div>${chev()}</a>`; };
 
   // Places a query names directly: "2:255", "البقرة 255", a page or a juz number; then the surahs it names.
   function refRows(q, o) {
@@ -817,7 +832,7 @@ export function setupQuran(ctx) {
     if (m) surahMatches(meta, m[1].trim()).slice(0, 3).forEach(i => aya(i + 1, +m[2]));
     if (/^\d{1,3}$/.test(a)) {
       const n = +a;
-      if (meta.id === "hafs" && n <= 604 && n >= 1) rows.push(`<a href="${pageHref(state.mushafEd || DEFAULT_ED, n)}"><div class="num">${icon("quran")}</div><div class="lbl">${esc(t("quran.gotoPage", { n }))}<span class="sub">${esc(t("quran.surah", { name: surahName(surahOfPage(n), meta) }))}</span></div>${chev()}</a>`);
+      if (meta.id === "hafs" && n <= lastPage(curEd()) && n >= firstPage(curEd())) rows.push(`<a href="${pageHref(state.mushafEd || DEFAULT_ED, n)}"><div class="num">${icon("quran")}</div><div class="lbl">${esc(t("quran.gotoPage", { n }))}<span class="sub">${esc(t("quran.surah", { name: surahName(surahOfPage(n), meta) }))}</span></div>${chev()}</a>`);
       if (n >= 1 && n <= meta.juz.length) { const [s, v] = meta.juz[n - 1]; rows.push(`<a href="${placeHref(mode, meta.id, s, v, { A, flash: false })}"><div class="num">${icon("layers")}</div><div class="lbl">${esc(t("quran.juz", { n }))}<span class="sub">${esc(t("quran.juzStart", { surah: surahName(s, meta), aya: v }))}</span></div>${chev()}</a>`); }
     }
     const names = surahMatches(meta, m ? m[1].trim() : q);
@@ -841,7 +856,7 @@ export function setupQuran(ctx) {
     box.innerHTML = html + (hits.length ? `<div class="list hits" style="--qfont:'kfgqpc-${meta.id}'"></div><div class="more-row"></div>` : "");
     if (!hits.length) return;
     const list = $(".hits", box), more = $(".more-row", box); let shown = 0;
-    const row = ([si, ai]) => { const x = res.data.s[si][ai]; return `<a href="${placeHref(mode, meta.id, si + 1, ai + 1, { A })}"><div class="lbl"><span class="hit-text" lang="ar" dir="rtl">${markHit(x[0], res.data.e?.[si][ai], k)}</span><span class="sub">${esc(t("quran.surah", { name: surahName(si + 1, meta) }))}${sep()}${esc(t("quran.ayaRef", { aya: ai + 1, page: x[1] }))}</span></div></a>`; };
+    const row = ([si, ai]) => { const x = res.data.s[si][ai]; return `<a href="${placeHref(mode, meta.id, si + 1, ai + 1, { A })}"><div class="lbl"><span class="hit-text" lang="ar" dir="rtl">${markHit(x[0], res.data.e?.[si][ai], k)}</span><span class="sub">${esc(t("quran.surah", { name: surahName(si + 1, meta) }))}${sep()}${esc(t("quran.ayaRef", { aya: ai + 1, page: pageNo(meta, si + 1, ai + 1, x[1]) }))}</span></div></a>`; };
     const next = () => {
       list.insertAdjacentHTML("beforeend", hits.slice(shown, shown + 40).map(row).join("")); shown = Math.min(hits.length, shown + 40);
       more.innerHTML = shown < hits.length ? `<button class="btn ghost" data-more>${esc(t("quran.showMore", { n: hits.length - shown }))}</button>` : "";
@@ -1012,7 +1027,7 @@ export function setupQuran(ctx) {
     view.innerHTML = `
       <div class="reader-bar">
         <button class="pill" id="q-riw" aria-label="${esc(t("quran.changeRiwayah"))}">${icon("layers")} ${esc(t("quran.riwayahOf", { name: rShort(meta) }))}</button><span class="pill ghost">${esc(t("count.ayat", { n: ayat.length }))}</span>${meta.id === "hafs"
-          ? `<button class="pill ghost" id="q-page" aria-label="${esc(t("mushaf.openPage"))}">${icon("quran")} ${esc(t("quran.page", { n: ayat[0][1] }))}</button>` : `<span class="pill ghost">${esc(t("quran.page", { n: ayat[0][1] }))}</span>`}
+          ? `<button class="pill ghost" id="q-page" aria-label="${esc(t("mushaf.openPage"))}">${icon("quran")} ${esc(t("quran.page", { n: pageNo(meta, s, 1, ayat[0][1]) }))}</button>` : `<span class="pill ghost">${esc(t("quran.page", { n: pageNo(meta, s, 1, ayat[0][1]) }))}</span>`}
         <button class="pill ghost" id="q-theme" aria-label="${esc(t(isDark() ? "mushaf.toDayAria" : "mushaf.toNightAria"))}">${icon(isDark() ? "sun" : "moon")} ${esc(t(isDark() ? "mushaf.toDay" : "mushaf.toNight"))}</button>
         <span class="pill ghost zoom" role="group" aria-label="${esc(t("settings.fontSize"))}"><button data-qz="-1" aria-label="${esc(t("settings.smaller"))}">${icon("minus")}</button><b id="q-zoom">${esc(pct(state.qz))}</b><button data-qz="1" aria-label="${esc(t("settings.larger"))}">${icon("plus")}</button></span>
         <a class="pill ghost" id="q-hifz" href="#/hifz/${meta.id}/${s}">${icon("repeat")} ${esc(t("hifz.inReader"))}</a>
@@ -1034,7 +1049,7 @@ export function setupQuran(ctx) {
 
     const showRec = x => { const b = $("#q-rec"); if (b) b.innerHTML = `${icon("headphones")} <span dir="auto">${esc(x.name)}</span>`; };
     const playWith = x => { following = true; player.surahs({ server: x.server, list: surahList(x), start: s, sub: `${x.name}${sep()}${rShort(meta)}`, rid: meta.id }); showRec(x); };
-    const qp = $("#q-page"); if (qp) qp.onclick = () => { const a = curAya(); location.hash = pageHref(state.mushafEd || DEFAULT_ED, ayat[a - 1][1], `${s}:${a}`); };
+    const qp = $("#q-page"); if (qp) qp.onclick = () => { const a = curAya(); location.hash = pageHref(curEd(), pageNo(meta, s, a, ayat[a - 1][1]), `${s}:${a}`); };
     $("#q-idx").onclick = () => openIdx(); $("#q-search").onclick = () => openIdx(true);
     // Memorise from the verse at the top of the screen to the end of its printed page (ten verses at most).
     $("#q-hifz").onclick = e => { e.preventDefault(); const a = curAya(); const p = ayat[a - 1][1]; let b = a; while (b < ayat.length && b < a + 9 && ayat[b][1] === p) b++; location.hash = `#/hifz/${meta.id}/${s}?from=${a}&to=${b}`; };
@@ -1101,7 +1116,7 @@ export function setupQuran(ctx) {
       closeTools(); if (open) return;
       aya.classList.add("sel");
       const n = Number(aya.dataset.a); const isBm = isMarked(meta.id, s, n);
-      aya.insertAdjacentHTML("afterend", `<div class="aya-tools" dir="${document.documentElement.dir}" data-a="${n}"><span class="aya-ref">${esc(t("quran.ayaRef", { aya: n, page: Number(aya.dataset.p) }))}</span><span class="spacer"></span>
+      aya.insertAdjacentHTML("afterend", `<div class="aya-tools" dir="${document.documentElement.dir}" data-a="${n}"><span class="aya-ref">${esc(t("quran.ayaRef", { aya: n, page: pageNo(meta, s, n, Number(aya.dataset.p)) }))}</span><span class="spacer"></span>
         <button class="icon-btn ${isBm ? "active" : ""}" data-act="bm" aria-label="${esc(t(isBm ? "quran.bmRemove" : "quran.bmAdd"))}">${icon(isBm ? "bookmark-f" : "bookmark")}</button>
         ${meta.ayat === KUFI_AYAT ? `<button class="icon-btn" data-act="tafsir" aria-label="${esc(t("tafsir.title"))}">${icon("tafsir")}</button>` : ""}
         <button class="icon-btn" data-act="qiraat" aria-label="${esc(t("qiraat.title"))}">${icon("layers")}</button>
@@ -1155,14 +1170,18 @@ export function setupQuran(ctx) {
   // ---------- printed pages: the Madinah Mushaf, page-exact (Hafs) ----------
   // Each word is a King Fahd Complex glyph drawn by the font of its page, so lines break exactly as in print.
   // The colour-coded Tajweed print (KFGQPC / Dar Al-Maarifah, QCF V4) draws the same glyph codes as the 1421 print.
-  const EDITIONS = { 1405: { v: "v1", key: "w1" }, 1421: { v: "v2", key: "w2" }, tajweed: { v: "v4", key: "w2" } };
+  // The Shamarly print (img) has no such fonts: each page is a picture, with the place of every verse on it
+  // (scripts/build-mushaf-shamarly.js), and its pages are numbered as in the book: al-Fatihah is page 2, the last is 522.
+  const EDITIONS = { 1405: { v: "v1", key: "w1" }, 1421: { v: "v2", key: "w2" }, tajweed: { v: "v4", key: "w2" }, shamarly: { v: "sh", img: true, first: 2, last: 522 } };
+  const firstPage = ed => EDITIONS[ed]?.first || 1, lastPage = ed => EDITIONS[ed]?.last || 604;
+  const pageCount = ed => lastPage(ed) - firstPage(ed) + 1;
   let PAGES = null, pageFirst = null, FONTS = {}, JALALA = null, tajweedFonts = null;
   const fetchJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
   async function loadPages() {
     if (!PAGES) {
       // tajweed.json (fonts of the Tajweed print) and jalala.json (where the name of Allah is written) are optional.
-      const [p, tj, jl] = await Promise.all([fetchJSON("mushaf/madinah.json"), fetchJSON("mushaf/tajweed.json").catch(() => null), fetchJSON("mushaf/jalala.json").catch(() => null)]);
-      PAGES = p; FONTS = { ...p.fonts, ...(tj?.fonts || {}) }; JALALA = jl;
+      const [p, tj, jl] = await Promise.all([fetchJSON("mushaf/madinah.json"), fetchJSON("mushaf/tajweed.json").catch(() => null), fetchJSON("mushaf/jalala.json").catch(() => null), loadShamarly()]);
+      PAGES = p; FONTS = { ...p.fonts, ...(tj?.fonts || {}), ...(SHAMARLY?.fonts || {}) }; JALALA = jl;
       pageFirst = Array(605).fill(null); // first verse that starts on each page
       Object.entries(PAGES.verseStart).forEach(([k, p]) => { const [s, a] = k.split(":").map(Number); const cur = pageFirst[p]; if (!cur || s < cur[0] || (s === cur[0] && a < cur[1])) pageFirst[p] = [s, a]; });
       for (let p = 1; p <= 604; p++) if (!pageFirst[p]) pageFirst[p] = pageFirst[p - 1]; // page that only continues a long verse
@@ -1171,11 +1190,24 @@ export function setupQuran(ctx) {
   }
   // Prints whose fonts are known (the Tajweed one needs tajweed.json).
   const editions = () => Object.keys(EDITIONS).filter(e => FONTS[EDITIONS[e].v]);
-  const pageFontUrl = (ed, n) => FONTS[EDITIONS[ed].v].url.replace("{n}", n);
-  const pageFontUrls = ed => Array.from({ length: 604 }, (_, i) => pageFontUrl(ed, i + 1));
+  // The file that draws a page: its font, or its picture (named by its place in the print, in three digits).
+  const pageFontUrl = (ed, n) => FONTS[EDITIONS[ed].v].url.replace("{n}", EDITIONS[ed].img ? String(n - firstPage(ed) + 1).padStart(3, "0") : n);
+  const pageFontUrls = ed => Array.from({ length: pageCount(ed) }, (_, i) => pageFontUrl(ed, firstPage(ed) + i));
+  // The first verse that starts on a page, and the page of the same place in another print.
+  const firstOn = (ed, n) => EDITIONS[ed].img ? SHAMARLY.starts[n - firstPage(ed)] : pageFirst[n];
+  const samePage = (A, from, n, to) => !!EDITIONS[from].img === !!EDITIONS[to].img || !A ? Math.min(lastPage(to), Math.max(firstPage(to), n)) : A.pageOf(...firstOn(from, n), to);
+  // Where the verses stand on the pictures: only for a print of pictures, when one of its pages is opened.
+  let boxesLoad = null;
+  const loadBoxes = () => boxesLoad ||= fetchJSON("mushaf/shamarlyayat.json").catch(e => { boxesLoad = null; throw e; });
   const pageFonts = new Map(), pageFontReady = new Set(); // family → its loading; the families drawn already
   function loadPageFont(ed, n) {
     const fam = `qcf-${ed}-${n}`;
+    if (!pageFonts.has(fam) && EDITIONS[ed].img) {
+      // Asked for with CORS, so that the service worker can keep it; the address that worked is what the page then shows.
+      const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(u); i.onerror = () => no(new Error("page picture")); i.src = u; });
+      const url = pageFontUrl(ed, n);
+      pageFonts.set(fam, load(url).catch(() => load(mirrorOf(url))).then(u => { pageFontReady.add(fam); return u; }).catch(e => { pageFonts.delete(fam); throw e; }));
+    }
     if (!pageFonts.has(fam)) {
       // The backup copy is the second source: the browser falls back to it only if the first fails to load.
       const src = [pageFontUrl(ed, n), mirrorOf(pageFontUrl(ed, n))].filter(Boolean).map(u => `url(${u}) format("woff2")`).join(", ");
@@ -1191,13 +1223,13 @@ export function setupQuran(ctx) {
   function warmPages(ed, n) {
     const seq = ++warmSeq;
     if (off.currentJob()?.id === keepJobId(ed)) return;
-    const q = [n + 1, n + 2, n - 1, n + 3, n + 4, n + 5, n - 2].filter(p => p >= 1 && p <= 604);
+    const q = [n + 1, n + 2, n - 1, n + 3, n + 4, n + 5, n - 2].filter(p => p >= firstPage(ed) && p <= lastPage(ed));
     const next = () => { if (seq !== warmSeq || !q.length) return; loadPageFont(ed, q.shift()).catch(() => {}).finally(next); };
     next(); next();
   }
 
   // ---------- the whole print on the device ----------
-  // A print whose 604 page fonts are all saved opens without the internet. The reader is offered that on the page
+  // A print whose page fonts (or pictures) are all saved opens without the internet. The reader is offered that on the page
   // (once; again a week after "later") and from the print sheet. A print they chose to keep goes on being saved in
   // the background whenever its pages are open and the device is online, from the page being read onwards, until
   // every page is there; the Offline content page shows the same saving and can delete it.
@@ -1209,18 +1241,19 @@ export function setupQuran(ctx) {
     if (!off.isSupported()) return;
     if (!byUser && (!state.keepPages?.[ed] || !navigator.onLine || off.currentJob() || Date.now() - (keepTried[ed] || 0) < 600000)) return;
     if (pagesSaved[ed] === undefined) await countSaved(ed);
-    if (pagesSaved[ed] >= 604) return;
+    if (pagesSaved[ed] >= pageCount(ed)) return;
     keepTried[ed] = Date.now();
     const urls = pageFontUrls(ed); // from the page being read to the end, then from the first page
-    const r = await off.download({ id: keepJobId(ed), urls: [...urls.slice(n - 1), ...urls.slice(0, n - 1)], store: off.STORES.PAGES, concurrency: 4 });
+    const r = await off.download({ id: keepJobId(ed), urls: [...urls.slice(n - firstPage(ed)), ...urls.slice(0, n - firstPage(ed))], store: off.STORES.PAGES, concurrency: 4 });
     if (r.busy) { if (byUser) toast(t("offline.busy")); return; }
     await countSaved(ed);
-    if (pagesSaved[ed] >= 604) toast(t("mushaf.keepDone"));
+    if (pagesSaved[ed] >= pageCount(ed)) toast(t("mushaf.keepDone"));
     else if (byUser || r.noSpace) reportJob(r);
   }
-  function pageInfo(n, A) {
-    const [s, a] = pageFirst[n];
-    const surahs = new Set([s]); PAGES.pages[n - 1].forEach(x => { if (x.h) surahs.add(x.h); });
+  function pageInfo(ed, n, A) {
+    const [s, a] = firstOn(ed, n); const surahs = new Set([s]);
+    if (EDITIONS[ed].img) { for (let x = s + 1; x <= 114 && shamarlyPage(x, 1) === n; x++) surahs.add(x); }
+    else PAGES.pages[n - 1].forEach(x => { if (x.h) surahs.add(x.h); });
     return { first: [s, a], surahs, juz: juzOfMeta(riw("hafs"), s, a), q: A ? quarterOf(A, s, a) : -1 };
   }
   const pageHref = (ed, n, v = "") => `#/mushaf/${ed}/${n}` + (v ? `?v=${v}` : "");
@@ -1231,7 +1264,7 @@ export function setupQuran(ctx) {
   const MPAGE = /^#\/mushaf\/(\w+)\/(\d+)/;
   let turnSeq = 0, turnTo = null, turnDir = 0; // the turn under way: { ed, n }
   async function goPage(ed, n) {
-    if (!(n >= 1 && n <= 604)) return;
+    if (!(n >= firstPage(ed) && n <= lastPage(ed))) return;
     const seq = ++turnSeq, from = location.hash; turnTo = { ed, n };
     if (!pageFontReady.has(`qcf-${ed}-${n}`)) {
       const mm = document.getElementById("mm"); const timer = setTimeout(() => mm?.classList.add("turning"), 120);
@@ -1271,20 +1304,21 @@ export function setupQuran(ctx) {
     setNav("quran"); const hash = location.hash;
     const byFollow = autoHref === hash; autoHref = ""; // turned to by following the recitation
     const dir = turnDir; turnDir = 0; // turned to by hand: 1 from the page before it, -1 from the page after it
-    n = Math.min(604, Math.max(1, n | 0 || 1));
+    n = Math.min(lastPage(ed), Math.max(firstPage(ed), n | 0 || 1)); const img = !!EDITIONS[ed]?.img;
     setHeader(t("mushaf.pages"), { back: true });
     if (!PAGES || !INDEX) view.innerHTML = loading(); // once loaded, the page being left stays until the next one is drawn
     // The verse map (ayat.json) is optional: without it the page still shows, only verses cannot be selected.
-    let A = null;
-    try { [, , A] = await Promise.all([loadIndex(), loadPages(), loadAyat().catch(() => null)]); loadFont(riw("hafs")); } catch (e) { return failed(e, () => renderPages(ed, n, params)); }
+    let A = null, boxes = null;
+    try { [, , A, boxes] = await Promise.all([loadIndex(), loadPages(), loadAyat().catch(() => null), img ? loadBoxes().catch(() => null) : null]); loadFont(riw("hafs")); } catch (e) { return failed(e, () => renderPages(ed, n, params)); }
     if (stale(hash)) return;
     // An unknown print (or the Tajweed one when its fonts list could not load) opens the last print used.
     if (!editions().includes(String(ed))) { const e2 = [state.mushafEd, DEFAULT_ED].find(x => editions().includes(String(x))) || "1421"; location.replace(pageHref(e2, n, params.get("v") || "")); return; }
     state.mushafEd = ed; state.lastPage = { ed, p: n, t: Date.now() }; save();
     timedServers().catch(() => {}); // known before a verse's "listen" is tapped
-    const info = pageInfo(n, A); const key = EDITIONS[ed].key; const hafs = riw("hafs");
-    const runs = A ? A.pages[n - 1] : []; // verses on this page in reading order: [surah, aya, glyphs]
-    const marksHere = () => state.marks.filter(m => m.r === "hafs" && PAGES.verseStart[m.s + ":" + m.a] === n);
+    const info = pageInfo(ed, n, A); const key = EDITIONS[ed].key; const hafs = riw("hafs");
+    const box = boxes?.pages[n - firstPage(ed)], V = A && (box || !img); // V: verses can be selected
+    const runs = !V ? [] : img ? box.v : A.pages[n - 1]; // verses on this page in reading order: [surah, aya, glyphs or boxes]
+    const marksHere = () => state.marks.filter(m => m.r === "hafs" && (img ? shamarlyPage(m.s, m.a) : PAGES.verseStart[m.s + ":" + m.a]) === n);
     const bmBtn = () => { const on = marksHere().length > 0; return `<button class="icon-btn${on ? " active" : ""}" id="m-bm" aria-label="${esc(t(on ? "mushaf.bmPageRemove" : "mushaf.bmPage"))}">${icon(on ? "bookmark-f" : "bookmark")}</button>`; };
     const finderOpts = { meta: hafs, mode: "pages", A, cur: info };
     setHeader([...info.surahs].sort((x, y) => x - y).map(s => surahName(s, hafs)).join(sep()), { back: true, onTitle: () => openFinder(finderOpts),
@@ -1292,36 +1326,39 @@ export function setupQuran(ctx) {
     // Every glyph carries the index of its verse in runs, so a tap selects the whole verse.
     let vi = 0, left = runs[0]?.[2] ?? Infinity, gi = 0;
     // The name of Allah in colour, when chosen: jalala.json lists its glyphs on each page.
-    const jl = state.jalala && JALALA ? new Set(JALALA.pages[n - 1]) : null;
+    const jl = !img && state.jalala && JALALA ? new Set(JALALA.pages[n - 1]) : null;
     const glyph = g => {
       const v = vi; if (--left === 0) { vi++; left = runs[vi]?.[2] ?? Infinity; }
       const cls = jl?.has(gi++) ? ` class="jl"` : "";
       return A ? `<span data-v="${v}"${cls}>${g}</span>` : `<span${cls}>${g}</span>`;
     };
-    const lines = PAGES.pages[n - 1].map(x =>
+    // A page picture: its verses are boxes laid over it, one for each line, in hundredths of the picture.
+    const pc = (v, of) => +(v / of * 100).toFixed(3) + "%";
+    const picture = () => `<div class="mpic${n <= 3 ? " framed" : ""}" style="aspect-ratio:${box ? `${box.w}/${box.h}` : "1200/1870"}"><img id="mpic" alt="" crossorigin="anonymous" draggable="false">${runs.map(([, , ...b], v) => b.map((_, i) => i % 4 ? "" : `<span data-v="${v}" style="left:${pc(b[i], box.w)};width:${pc(b[i + 1] - b[i], box.w)};top:${pc(b[i + 2], box.h)};height:${pc(b[i + 3] - b[i + 2], box.h)}"></span>`).join("")).join("")}</div>`;
+    const lines = img ? picture() : PAGES.pages[n - 1].map(x =>
       x.h ? `<div class="mline mhead"><span>سورة ${esc(hafs.surahs[x.h - 1][0])}</span></div>`
       : x.b ? `<div class="mline mbasm" data-s="${runs[vi]?.[0] || ""}">${esc(hafs.basmala)}</div>` // the surah of the verse that follows
       : `<div class="mline${n <= 2 ? " center" : ""}">${x[key].split(" ").map(glyph).join("")}</div>`).join("");
     // Full-screen page: the surah and the juz in the top margin and the page number below, as in print. One tap shows or
     // hides the bars (the app's top bar and the tools below); a long press on a verse opens that verse's tools.
     const surahTitle = [...info.surahs].sort((x, y) => x - y).map(s => surahName(s, hafs)).join(sep());
-    const where = () => [t("mushaf.pageOf", { n, total: 604 }), t("quran.juz", { n: info.juz }), info.q >= 0 ? hizbLabel(info.q) : ""].filter(Boolean).join(sep());
+    const where = () => [t("mushaf.pageOf", { n, total: lastPage(ed) }), t("quran.juz", { n: info.juz }), info.q >= 0 ? hizbLabel(info.q) : ""].filter(Boolean).join(sep());
     const recName = () => state.reciters.hafs?.name || t("quran.chooseReciter");
     const themeBtn = () => { const d = isDark(); return `${icon(d ? "sun" : "moon")}<span>${esc(t(d ? "mushaf.toDay" : "mushaf.toNight"))}</span>`; };
     const themeAria = () => t(isDark() ? "mushaf.toDayAria" : "mushaf.toNightAria");
     view.innerHTML = `
       <div class="mm" id="mm">
         <div class="mm-margin" aria-hidden="true"><span>${esc(t("quran.surah", { name: surahTitle }))}</span><span>${esc(t("quran.juz", { n: info.juz }))}</span></div>
-        <div class="mpage-wrap"><div class="mpage${n <= 2 ? " opening" : ""}${A ? " tappable" : ""}" id="mpage" lang="ar" dir="rtl" style="--qfont:'kfgqpc-hafs'">${lines}<div class="mpage-msg" id="mpage-msg">${loading("")}</div></div></div>
+        <div class="mpage-wrap"><div class="mpage${img ? " img" : n <= 2 ? " opening" : ""}${V ? " tappable" : ""}" id="mpage" lang="ar" dir="rtl" style="--qfont:'kfgqpc-hafs'">${lines}<div class="mpage-msg" id="mpage-msg">${loading("")}</div></div></div>
         <div class="mm-margin foot"><span>${esc(num(n))}</span><span id="m-save" hidden></span></div>
-        ${n < 604 ? `<button class="mturn next" data-turn="1" aria-label="${esc(t("mushaf.next"))}" title="${esc(t("mushaf.next"))}">${icon("back")}</button>` : ""}${n > 1 ? `<button class="mturn prev" data-turn="-1" aria-label="${esc(t("mushaf.prev"))}" title="${esc(t("mushaf.prev"))}">${icon("back")}</button>` : ""}
+        ${n < lastPage(ed) ? `<button class="mturn next" data-turn="1" aria-label="${esc(t("mushaf.next"))}" title="${esc(t("mushaf.next"))}">${icon("back")}</button>` : ""}${n > firstPage(ed) ? `<button class="mturn prev" data-turn="-1" aria-label="${esc(t("mushaf.prev"))}" title="${esc(t("mushaf.prev"))}">${icon("back")}</button>` : ""}
       </div>
       <div class="mbar" id="mbar">
         <div class="mm-keep" id="m-keep" hidden><div>${icon("download")}<span>${esc(t("mushaf.keepAsk", { size: off.fmtSize(FONTS[EDITIONS[ed].v].bytes, getLang()) }))}</span></div><div class="mm-keep-btns"><button class="btn small" id="m-keep-save">${esc(t("mushaf.keepSave"))}</button><button class="btn ghost small" id="m-keep-later">${esc(t("install.later"))}</button></div></div>
         <div class="mslider">
-          <button class="icon-btn" id="m-prev" aria-label="${esc(t("mushaf.prev"))}"${n <= 1 ? " disabled" : ""}>${icon("back", "dir")}</button>
-          <input type="range" id="m-range" min="1" max="604" step="1" value="${n}" aria-label="${esc(t("mushaf.slider"))}">
-          <button class="icon-btn" id="m-next" aria-label="${esc(t("mushaf.next"))}"${n >= 604 ? " disabled" : ""}>${icon("back", "flip")}</button>
+          <button class="icon-btn" id="m-prev" aria-label="${esc(t("mushaf.prev"))}"${n <= firstPage(ed) ? " disabled" : ""}>${icon("back", "dir")}</button>
+          <input type="range" id="m-range" min="${firstPage(ed)}" max="${lastPage(ed)}" step="1" value="${n}" aria-label="${esc(t("mushaf.slider"))}">
+          <button class="icon-btn" id="m-next" aria-label="${esc(t("mushaf.next"))}"${n >= lastPage(ed) ? " disabled" : ""}>${icon("back", "flip")}</button>
         </div>
         <output class="mm-where" id="m-range-out" for="m-range">${esc(where())}</output>
         <div class="mtools${ed === "tajweed" ? " six" : ""}">
@@ -1355,7 +1392,7 @@ export function setupQuran(ctx) {
       // On a tall screen (a phone held upright) the page is as wide as the screen and shorter than it: its lines spread
       // out so that it covers the screen, up to 1.7 times their printed spacing (the 2px border does not scale).
       const h = page.offsetHeight / state.mz, spare = room - h;
-      if (w >= mm.clientWidth && spare > 2) mm.style.setProperty("--lh", Math.min(1.7, 1 + spare / (h - 2)).toFixed(3));
+      if (!img && w >= mm.clientWidth && spare > 2) mm.style.setProperty("--lh", Math.min(1.7, 1 + spare / (h - 2)).toFixed(3));
     };
     // Where the screen leaves a margin beside the page (a computer, a tablet on its side), the two turn arrows stand in
     // it, always in sight; on a narrow screen they come with the bars, over the edges of the page.
@@ -1383,7 +1420,7 @@ export function setupQuran(ctx) {
     const verseEls = v => { if (!v) return []; const i = v.a ? runs.findIndex(([s, a]) => s === v.s && a === v.a) : -1; return i >= 0 ? [...page.querySelectorAll(`span[data-v="${i}"]`)] : v.a ? [] : [...page.querySelectorAll(`.mbasm[data-s="${v.s}"]`)]; };
     const onPage = v => runs.some(([s, a]) => s === v.s && a === Math.max(1, v.a));
     let lit = [], decide = !byFollow;
-    follower = A && {
+    follower = V && {
       hash, scrolls: false, can: v => v.rid === "hafs",
       show(v, check = false) {
         if (decide && v !== undefined) { decide = false; if (v?.rid === "hafs" && onPage(v)) following = true; else if (following) stopFollowing(); }
@@ -1402,9 +1439,9 @@ export function setupQuran(ctx) {
     onTime(player.now());
     try {
       const fam = await loadPageFont(ed, n); if (stale(hash)) return;
-      page.style.setProperty("--qcf", `'${fam}'`); if (ed === "tajweed") tajweedPalette(fam); page.classList.add("ready"); $("#mpage-msg").remove();
+      if (img) { const pic = $("#mpic"); pic.src = fam; await pic.decode().catch(() => {}); if (stale(hash)) return; } else page.style.setProperty("--qcf", `'${fam}'`); if (ed === "tajweed") tajweedPalette(fam); page.classList.add("ready"); $("#mpage-msg").remove();
       // The two prints draw glyphs at different sizes: scale the page so its widest line fills the width, as in print.
-      if (n > 2) {
+      if (!img && n > 2) {
         const ls = [...page.querySelectorAll(".mline:not(.mhead):not(.mbasm)")];
         const widest = Math.max(...ls.map(l => [...l.children].reduce((w, sp) => w + sp.getBoundingClientRect().width, 0)));
         if (widest > 0) page.style.setProperty("--fit", Math.min(1.35, Math.max(0.8, 0.97 * ls[0].clientWidth / widest)).toFixed(3));
@@ -1419,7 +1456,7 @@ export function setupQuran(ctx) {
         setTimeout(() => els.forEach(x => x.classList.remove("flash")), 2200);
       }
       // Told once: how the page is turned (where no arrows stand beside it), then, on a later page, what a tap and a long press do.
-      const hint = !state.hintTurn && !mm.classList.contains("gutter") ? "hintTurn" : A && !state.hintMm ? "hintMm" : "";
+      const hint = !state.hintTurn && !mm.classList.contains("gutter") ? "hintTurn" : V && !state.hintMm ? "hintMm" : "";
       if (hint) { state[hint] = true; save(); setTimeout(() => { if (stale(hash)) return; if (hint === "hintTurn") toast(t("mushaf.hintTurn"), { label: t("common.close"), fn() {} }); else toast(t("mushaf.hint")); }, 900); }
     } catch { if (!stale(hash)) $("#mpage-msg").innerHTML = `<div class="empty">${icon("download")}<div>${esc(t("mushaf.fontNeedsNet"))}</div></div>`; }
     warmPages(ed, n);
@@ -1432,7 +1469,7 @@ export function setupQuran(ctx) {
       if (stale(hash) || !document.body.contains(keepBox)) return;
       const j = off.currentJob(); const run = j?.id === keepJobId(ed);
       keepOut.hidden = !run; if (run) keepOut.textContent = t("mushaf.keepSaving", { done: j.done, total: j.total });
-      keepBox.hidden = run || !off.isSupported() || !navigator.onLine || !!state.keepPages?.[ed] || !(pagesSaved[ed] < 604) || Date.now() - (state.keepAsked?.[ed] || 0) < 7 * 86400000;
+      keepBox.hidden = run || !off.isSupported() || !navigator.onLine || !!state.keepPages?.[ed] || !(pagesSaved[ed] < pageCount(ed)) || Date.now() - (state.keepAsked?.[ed] || 0) < 7 * 86400000;
     };
     const onKeep = e => { if (stale(hash) || !document.body.contains(keepBox)) return removeEventListener("offline-progress", onKeep); if (e.detail) showKeep(); else countSaved(ed).then(showKeep); };
     addEventListener("offline-progress", onKeep);
@@ -1467,7 +1504,7 @@ export function setupQuran(ctx) {
 
     // Page slider: shows the page and its surah while dragging, opens the page on release.
     const range = $("#m-range"), out = $("#m-range-out");
-    range.oninput = () => { const p = Number(range.value); out.textContent = `${t("mushaf.pageOf", { n: p, total: 604 })}${sep()}${surahName(pageFirst[p][0], hafs)}`; };
+    range.oninput = () => { const p = Number(range.value); out.textContent = `${t("mushaf.pageOf", { n: p, total: lastPage(ed) })}${sep()}${surahName(firstOn(ed, p)[0], hafs)}`; };
     range.onchange = () => { const p = Number(range.value); if (p !== n) goPage(ed, p); };
 
     // The tools below the page: listen from this page (or pause), the reciter, night or day reading, the print.
@@ -1509,28 +1546,28 @@ export function setupQuran(ctx) {
       body.onclick = e => { const b = e.target.closest("[data-z]"); if (b) set(state.mz + 0.1 * Number(b.dataset.z)); else if (e.target.closest("#z-reset")) set(1); };
     };
 
-    // Print and colours: the three prints, and the name of Allah in colour.
+    // Print and colours: the prints, and the name of Allah in colour.
     const openPrint = () => {
       const size = e2 => t("offline.size", { size: off.fmtSize(FONTS[EDITIONS[e2].v].bytes, getLang()) });
       // This print on the device: how much of it is saved, and the saving, or stopping it.
       const keepRow = () => {
         if (!off.isSupported()) return "";
         const j = off.currentJob(); const run = j?.id === keepJobId(ed); const done = pagesSaved[ed] ?? 0;
-        const sub = run ? t("mushaf.keepSaving", { done: j.done, total: j.total }) : done >= 604 ? t("mushaf.keepDone") : `${t("offline.progress", { done, total: 604 })}${sep()}${size(ed)}`;
-        const act = run ? `<button class="btn ghost small" id="m-keep-cancel">${esc(t("offline.cancel"))}</button>` : done >= 604 ? icon("check") : `<button class="btn small" id="m-keep-go">${esc(t("offline.save"))}</button>`;
+        const sub = run ? t("mushaf.keepSaving", { done: j.done, total: j.total }) : done >= pageCount(ed) ? t("mushaf.keepDone") : `${t("offline.progress", { done, total: pageCount(ed) })}${sep()}${size(ed)}`;
+        const act = run ? `<button class="btn ghost small" id="m-keep-cancel">${esc(t("offline.cancel"))}</button>` : done >= pageCount(ed) ? icon("check") : `<button class="btn small" id="m-keep-go">${esc(t("offline.save"))}</button>`;
         return `<div class="list flat"><div class="row"><div class="num">${icon("download")}</div><div class="lbl">${esc(t("mushaf.keepTitle"))}<span class="sub">${esc(sub)}</span></div>${act}</div></div>`;
       };
-      const body = sheet(t("mushaf.display"), `<div class="list flat">${editions().map(e2 => `<button class="row" data-ed="${e2}"><div class="lbl">${esc(t("mushaf.ed" + e2))}${e2 === "tajweed" ? `<span class="sub">${esc(t("mushaf.tajweedNote"))}</span>` : ""}<span class="sub">${esc(size(e2))}</span></div>${e2 === ed ? icon("check") : ""}</button>`).join("")}
+      const body = sheet(t("mushaf.display"), `<div class="list flat">${editions().map(e2 => `<button class="row" data-ed="${e2}"><div class="lbl">${esc(t("mushaf.ed" + e2))}${["tajweed", "shamarly"].includes(e2) ? `<span class="sub">${esc(t(`mushaf.${e2}Note`))}</span>` : ""}<span class="sub">${esc(size(e2))}</span></div>${e2 === ed ? icon("check") : ""}</button>`).join("")}
         ${editions().includes("tajweed") ? `<a class="row" href="#/tajweed"><div class="num">${icon("palette")}</div><div class="lbl">${esc(t("tajweed.title"))}<span class="sub">${esc(t("tajweed.hint"))}</span></div>${icon("back", "chev")}</a>` : ""}
           <a class="row" href="#/ulum"><div class="num">${icon("riwayat")}</div><div class="lbl">${esc(t("ulum.title"))}<span class="sub">${esc(t("ulum.hint"))}</span></div>${icon("back", "chev")}</a></div>
-        ${JALALA ? `<div class="list flat"><div class="row"><div class="lbl">${esc(t("mushaf.jalala"))}<span class="sub">${esc(t("mushaf.jalalaNote", { n: JALALA.count }))}</span></div><button class="switch ${state.jalala ? "on" : ""}" id="m-jl" role="switch" aria-checked="${!!state.jalala}" aria-label="${esc(t("mushaf.jalala"))}"></button></div></div>` : ""}
+        ${JALALA && !img ? `<div class="list flat"><div class="row"><div class="lbl">${esc(t("mushaf.jalala"))}<span class="sub">${esc(t("mushaf.jalalaNote", { n: JALALA.count }))}</span></div><button class="switch ${state.jalala ? "on" : ""}" id="m-jl" role="switch" aria-checked="${!!state.jalala}" aria-label="${esc(t("mushaf.jalala"))}"></button></div></div>` : ""}
         ${keepRow()}
-        <p class="source-note">${esc(t("mushaf.source"))}</p>`);
+        <p class="source-note">${esc(t(img ? "mushaf.shamarlySource" : "mushaf.source"))}</p>`);
       body.onclick = e => {
         if (e.target.closest("#m-jl")) { state.jalala = !state.jalala; save(); closeSheet(); renderPages(ed, n, params); return; }
         if (e.target.closest("#m-keep-go")) { (state.keepPages ||= {})[ed] = true; save(); closeSheet(); keepPages(ed, n, true); showKeep(); return; }
         if (e.target.closest("#m-keep-cancel")) { delete state.keepPages?.[ed]; save(); off.cancel(); closeSheet(); return; }
-        const b = e.target.closest("[data-ed]"); if (!b) return; closeSheet(); goPage(b.dataset.ed, n);
+        const b = e.target.closest("[data-ed]"); if (!b) return; closeSheet(); if (b.dataset.ed !== ed) goPage(b.dataset.ed, samePage(A, ed, n, b.dataset.ed)); // the same place in the other print
       };
     };
 
@@ -1547,10 +1584,10 @@ export function setupQuran(ctx) {
       if (document.getElementById("ayabar")) { closeAyabar(); sel = -1; return; }
       if (!e.target.closest("#mm")) return;
       const d = turnSide(e), shown = document.body.classList.contains("mm-ui");
-      if (d && n + d >= 1 && n + d <= 604) { if (shown) keepUi(); turnBy(ed, n, d); } else setUi(!shown);
+      if (d && n + d >= firstPage(ed) && n + d <= lastPage(ed)) { if (shown) keepUi(); turnBy(ed, n, d); } else setUi(!shown);
     };
     document.addEventListener("click", onDoc);
-    if (!A) return;
+    if (!V) return;
     const verseAt = e => e.target.closest?.("#mpage span[data-v]");
     const openVerse = sp => {
       pressedAt = Date.now(); held = true; clearTimeout(pressT); pressAt = null;
@@ -1734,7 +1771,7 @@ export function setupQuran(ctx) {
       <div class="card">${INDEX.riwayat.map((r, i) => row(rName(r), esc(t(riwSaved[i] ? "offline.saved" : "offline.notSaved")), "riw:" + r.id, riwSaved[i] ? "full" : false)).join("")}
         ${riwSaved.some(x => !x) ? `<div class="setting"><div class="lbl"></div>${btn("save:riw:all", "offline.saveAll", "download", "")}</div>` : ""}</div>
       <h2 class="section-title">${esc(t("offline.mushafPages"))}</h2>
-      <div class="card">${editions().map(e2 => row(t("mushaf.ed" + e2), esc(t("offline.progress", { done: pagesSaved[e2].size, total: 604 })) + `${sep()}${esc(t("offline.size", { size: fmt(FONTS[EDITIONS[e2].v].bytes) }))}`, "pages:" + e2, part(pagesSaved[e2].size, 604))).join("")}</div>
+      <div class="card">${editions().map(e2 => row(t("mushaf.ed" + e2), esc(t("offline.progress", { done: pagesSaved[e2].size, total: pageCount(e2) })) + `${sep()}${esc(t("offline.size", { size: fmt(FONTS[EDITIONS[e2].v].bytes) }))}`, "pages:" + e2, part(pagesSaved[e2].size, pageCount(e2)))).join("")}</div>
       <h2 class="section-title">${esc(t("offline.hadith"))}</h2>
       <div class="card">${hadithHtml}</div>
       <h2 class="section-title">${esc(t("offline.tafsir"))}</h2>
