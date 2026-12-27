@@ -396,6 +396,39 @@ const ui = {
   "ui.topicManhaj": ["منهج متكامل للطفل المسلم", "A full course for the Muslim child"],
   "ui.topicFamily": ["للأسرة: دروس أطول", "For the family: longer lessons"],
   "ui.moreKids": ["تعلّم أيضًا", "Learn more"],
+  // the learning games (scripts/guide-games.js)
+  "ui.games": ["ألعاب تعليمية", "Learning games"],
+  "ui.gamesIntro": ["ألعاب قصيرة تراجع بها ما تعلّمت. العب واجمع النجوم!", "Short games to review what you have learned. Play and collect the stars!"],
+  "ui.gamesCount": ["الألعاب: {n}", "Games: {n}"],
+  "ui.gOrder": ["رتّب", "Put in order"],
+  "ui.gOrderSub": ["المس البطاقات بالترتيب الصحيح، من الأول إلى الأخير.", "Tap the cards in the right order, from first to last."],
+  "ui.gMatch": ["لعبة الذاكرة", "Memory game"],
+  "ui.gMatchSub": ["اقلب بطاقتين في كل مرة، وجِد كل نبي وقصته.", "Turn over two cards at a time, and find each prophet and his story."],
+  "ui.gNext": ["ما الآية التالية؟", "Which verse comes next?"],
+  "ui.gNextSub": ["راجع حفظك للسور القصيرة آيةً آية.", "Review the short surahs you have memorised, verse by verse."],
+  "ui.gQuiz": ["تحدي الأسئلة", "Question challenge"],
+  "ui.gQuizSub": ["عشرة أسئلة من كل ما تعلّمت، ولك ثلاث محاولات.", "Ten questions from everything you have learned. You have three lives."],
+  "ui.gLetters": ["صيد الحروف", "Letter hunt"],
+  "ui.gLettersSub": ["جِد الحرف العربي بين الحروف التي تشبهه.", "Find the Arabic letter among the letters that look like it."],
+  "ui.gFind": ["أين الحرف {letter}؟ المس كل ما تجده منه.", "Where is the letter {letter}? Tap every one you find."],
+  "ui.gRound": ["الجولة {n} من {total}", "Round {n} of {total}"],
+  "ui.gTries": ["المحاولات: {n}", "Tries: {n}"],
+  "ui.gMistakes": ["الأخطاء: {n}", "Mistakes: {n}"],
+  "ui.gLives": ["المحاولات الباقية: {n}", "Lives left: {n}"],
+  "ui.gWin": ["ما شاء الله! أتممت اللعبة.", "Masha Allah! You finished the game."],
+  "ui.gOver": ["انتهت محاولاتك. حاول مرة أخرى!", "You are out of lives. Try again!"],
+  "ui.gAgain": ["العب مرة أخرى", "Play again"],
+  "ui.gAll": ["كل الألعاب", "All games"],
+  "ui.gPick": ["اختر ما تريد ترتيبه", "Choose what to put in order"],
+  "ui.gPickSurah": ["اختر سورة", "Choose a surah"],
+  "ui.gVerses": ["الآيات: {n}", "Verses: {n}"],
+  "ui.gOpenSurah": ["افتح السورة في المصحف", "Open the surah in the Mushaf"],
+  "ui.setArkan": ["أركان الإسلام", "The pillars of Islam"],
+  "ui.setIman": ["أركان الإيمان", "The pillars of faith (Iman)"],
+  "ui.setWudu": ["خطوات الوضوء", "The steps of wudu"],
+  "ui.setPrayers": ["الصلوات الخمس", "The five daily prayers"],
+  "ui.setSalah": ["خطوات الصلاة", "The steps of the prayer"],
+  "ui.setProphets": ["الأنبياء، من الأول إلى الأخير", "The prophets, from the first to the last"],
 
   // new Muslim
   "ui.muslimIntro": ["رفيقك في أيامك الأولى في الإسلام: خطوات قصيرة تعلّمك الأهم فالأهم، وورد يومي تبنيه على مهل.", "Your companion in your first days in Islam: short steps that teach you the most important things first, and a daily routine you build at your own pace."],
@@ -429,4 +462,5 @@ const ui = {
 };
 
 const { stories, watch } = require("./guide-stories.js");
-module.exports = { kids, steps, day, ui, stories, watch };
+const { games } = require("./guide-games.js");
+module.exports = { kids, steps, day, ui, stories, watch, games };

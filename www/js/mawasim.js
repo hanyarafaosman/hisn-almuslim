@@ -12,7 +12,7 @@
 // English of the adhkar of Hisn al-Muslim, and for Ramadan the Arabic passages folded under «the text from its source».
 // Two more pages hang here, in js/jadwa.js, which is set up below with this page's own tools: «دراسة جدوى رمضان»
 // (#/mawasim/jadwa) and the day's reckoning with the training before Ramadan (#/mawasim/hisab).
-import { setupJadwa } from "./jadwa.js?v=1.50.0";
+import { setupJadwa } from "./jadwa.js?v=1.51.0";
 
 const DAY = 864e5;
 const RING = 2 * Math.PI * 52;
