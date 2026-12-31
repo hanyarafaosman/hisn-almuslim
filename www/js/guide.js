@@ -10,7 +10,7 @@
 //   A Muslim's day: the new Muslim's first steps (short lessons marked done), and «My day», a checklist of the day in
 //   three levels with the last seven days, the days kept in a row and a private note (all in LS "guide", on the device).
 
-import { setupGames } from "./games.js?v=1.52.0";
+import { setupGames } from "./games.js?v=1.53.0";
 
 const pad = n => String(n).padStart(2, "0");
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
