@@ -1165,6 +1165,8 @@ const S = {
   "mushaf.ed1421": ["طبعة المدينة ١٤٢١هـ", "Madinah print, 1421 AH"],
   "mushaf.edtajweed": ["مصحف التجويد الملوّن (طبعة المدينة ١٤٢١هـ)", "Colour-coded Tajweed (Madinah print, 1421 AH)"],
   "mushaf.tajweedNote": ["أحكام التجويد بالألوان، بخطوط مجمع الملك فهد ودار المعرفة. قد لا تظهر الألوان في بعض المتصفحات مثل Safari.", "Tajweed rules in colour, in the fonts of the King Fahd Complex and Dar Al-Maarifah. Some browsers, such as Safari, may not show the colours."],
+  "mushaf.edshamarly": ["طبعة الشمرلي (مصر)", "Shamarly print (Egypt)"],
+  "mushaf.shamarlyNote": ["المصحف المنتشر في مصر، بصفحاته وأرقامها كما في المطبوع. صفحاته صور.", "The Mushaf widely used in Egypt, with the pages and page numbers of the printed book. Its pages are pictures."],
   "mushaf.display": ["الطبعة والألوان", "Print and colours"],
   "mushaf.jalala": ["تلوين لفظ الجلالة", "Colour the name of Allah"],
   "mushaf.jalalaNote": ["يظهر اسم «الله» بالأحمر في الصفحات المطبوعة (عدد المواضع: {n})", "The name “Allah” is shown in red on the printed pages (places: {n})"],
@@ -1188,6 +1190,7 @@ const S = {
   "mushaf.openPage": ["عرض الصفحة كما في المصحف المطبوع", "Show the printed page"],
   "mushaf.fontNeedsNet": ["خط هذه الصفحة غير محفوظ على الجهاز. اتصل بالإنترنت مرة لعرضها، أو احفظ الطبعة من «المحتوى دون اتصال».", "This page’s font isn’t saved on the device. Connect to the internet once to show it, or save the print from Offline content."],
   "mushaf.source": ["الصفحات وخطوطها مطابقة لطبعة مجمع الملك فهد لطباعة المصحف الشريف برواية حفص، عبر Quran.com", "Pages and fonts match the King Fahd Glorious Quran Printing Complex print (Hafs), via Quran.com"],
+  "mushaf.shamarlySource": ["صفحات طبعة الشمرلي برواية حفص، وصور الصفحات ومواضع الآيات من مشروع Quran for Android", "Pages of the Shamarly print (Hafs); page pictures and verse positions from Quran for Android"],
   "mushaf.keepTitle": ["القراءة دون إنترنت", "Reading without internet"],
   "mushaf.keepAsk": ["لقراءة المصحف دون إنترنت، احفظ صفحات هذه الطبعة كاملة على الجهاز ({size})", "To read the Mushaf without internet, save all the pages of this print on the device ({size})"],
   "mushaf.keepSave": ["حفظ الصفحات", "Save the pages"],
@@ -1363,6 +1366,7 @@ const S = {
   "player.aya": ["آية {n}", "Verse {n}"],
   "player.follow": ["متابعة الآية المتلوّة", "Follow the recited verse"],
   "player.followOff": ["توقفت متابعة التلاوة. للعودة إلى الآية المتلوّة اضغط زر المتابعة في المشغّل.", "Stopped following the recitation. To go back to the recited verse, tap the follow button in the player."],
+  "media.kids": ["للأطفال", "For children"],
 };
 
 const ar = {}, en = {};

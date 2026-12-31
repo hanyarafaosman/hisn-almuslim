@@ -81,6 +81,25 @@ const pagesJson = readJson("mushaf/madinah.json"), ayatJson = readJson("mushaf/a
   if (!/{n}/.test(tj.fonts?.v4?.url || "") || !(tj.fonts.v4.bytes > 0)) fail("mushaf/tajweed.json: v4 font url with {n} and size required");
 }
 
+// The Shamarly print (scripts/build-mushaf-shamarly.js): 521 pages, every verse once and in order with its boxes inside
+// the picture, and the first verse that starts on each page as mushaf/shamarly.json gives it.
+{
+  const sh = readJson("mushaf/shamarly.json"), { pages } = readJson("mushaf/shamarlyayat.json"); let prev = [1, 0], verses = 0;
+  if (sh.first !== 2 || sh.starts.length !== 521 || pages.length !== 521) fail(`mushaf/shamarly.json: ${sh.starts.length} pages, ${pages.length} with verses`);
+  if (!/^https:\/\/cdn\.jsdelivr\.net\/gh\/hifdziapp\/mushaf@[0-9a-f]{40}\/.*{n}\.png$/.test(sh.fonts?.sh?.url || "") || !(sh.fonts.sh.bytes > 0)) fail("mushaf/shamarly.json: picture url with {n} and size required");
+  pages.forEach((p, i) => {
+    let first = null;
+    p.v.forEach(([s, a, ...b], j) => {
+      const same = s === prev[0] && a === prev[1];
+      if (same ? j > 0 : !(s === prev[0] && a === prev[1] + 1) && !(s === prev[0] + 1 && a === 1)) fail(`mushaf/shamarlyayat.json page ${i + 2}: ${s}:${a} out of order`);
+      if (!same) { verses++; first ||= [s, a]; prev = [s, a]; }
+      if (!b.length || b.length % 4 || b.some((x, k) => x < 0 || x > (k % 4 < 2 ? p.w : p.h) || (k % 2 && x <= b[k - 1]))) fail(`mushaf/shamarlyayat.json page ${i + 2}: bad boxes for ${s}:${a}`);
+    });
+    if (String(first) !== String(sh.starts[i])) fail(`mushaf/shamarly.json page ${i + 2}: starts at ${sh.starts[i]}, its verses say ${first}`);
+  });
+  if (verses !== hafsIdx.ayat) fail(`mushaf/shamarlyayat.json: ${verses} verses`);
+}
+
 // The Tajweed rules page (data/tajweed.json, scripts/build-tajweed.js): every example's glyphs follow each other on its
 // printed page, every colour in the text is one of the key, every poem quote has its verses, every text is [Arabic, English].
 const tjr = readJson("data/tajweed.json");

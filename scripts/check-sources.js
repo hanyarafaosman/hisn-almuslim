@@ -1,6 +1,7 @@
 // Checks every outside service the app relies on, so a broken source is noticed before users report it.
 // Run daily by .github/workflows/sources.yml (a failed run emails the repository owner). Usage: npm run check:sources
 //   errors   (exit 1): adhkar audio (hisnmuslim.com), Mushaf page fonts (static.qurancdn.com, verses.quran.foundation),
+//                      page pictures of the Shamarly print (jsDelivr),
 //                      recitations API (mp3quran.net), translations API (quranenc.com), hadith books (jsDelivr),
 //                      tafsir books (quranenc.com, jsDelivr), word recitations for learning Arabic (audio.qurancdn.com),
 //                      backup copy of the audio and page fonts (hisn-almuslim-assets, see www/js/mirror.js),
@@ -102,6 +103,17 @@ async function tajweedPageFonts() {
   else if (drift > 0.01) error(G, `fonts changed at the source (${bytes} bytes, built with ${f.bytes}); check the pages and rebuild with npm run mushaf:colors`);
   else if (bytes !== f.bytes) warn(G, `${bytes} bytes, built with ${f.bytes}: the CDN serves an older copy of a few pages from this location (difference under 1%)`);
   else pass(G, `604 pages, ${mb(bytes)}, unchanged`);
+}
+
+// The Shamarly print: every page picture must load, at the total size mushaf/shamarly.json was built with.
+async function shamarlyPages() {
+  const G = "Shamarly page pictures (jsDelivr)";
+  const { fonts: { sh }, starts } = readJson("mushaf/shamarly.json");
+  const urls = starts.map((_, i) => sh.url.replace("{n}", String(i + 1).padStart(3, "0")));
+  const { bytes, bad } = await headAll(urls, /image\/png/i, { "accept-encoding": "identity" });
+  if (bad.length) error(G, `${bad.length} of ${urls.length} pages unavailable: ${listBad(bad)}`);
+  else if (bytes !== sh.bytes) error(G, `pictures changed at the source (${bytes} bytes, built with ${sh.bytes}); check the pages and rebuild with npm run mushaf:shamarly`);
+  else pass(G, `${urls.length} pages, ${mb(bytes)}, unchanged`);
 }
 
 // Every file must be in the backup, with the size its source has today and the size listed in manifest.json.
@@ -330,7 +342,7 @@ async function videoSeries() {
 }
 
 (async () => {
-  await Promise.all([Promise.all([adhkarAudio(), mushafPageFonts()]).then(backup), tajweedPageFonts(), recitations(), translations(), hadithBooks(), tafsirBooks(), wordAudio(), radioList("Live radios", live), radioList("Hadith radios", sunnah), radioList("Subject radios", topics), audioSeries(), videoSeries(), guideBooks(), placeSearch(), alertsServer(), faqihServer()]);
+  await Promise.all([Promise.all([adhkarAudio(), mushafPageFonts()]).then(backup), tajweedPageFonts(), shamarlyPages(), recitations(), translations(), hadithBooks(), tafsirBooks(), wordAudio(), radioList("Live radios", live), radioList("Hadith radios", sunnah), radioList("Subject radios", topics), audioSeries(), videoSeries(), guideBooks(), placeSearch(), alertsServer(), faqihServer()]);
   const summary = ["## Outside sources", "", ...errors.map(e => `- ❌ ${e}`), ...warnings.map(w => `- ⚠️ ${w}`), ...passed.map(p => `- ✅ ${p}`), ""].join("\n");
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   console.log(errors.length ? `\n${errors.length} source(s) need attention` : `\n✓ all sources ok${warnings.length ? ` (${warnings.length} warning(s))` : ""}`);
