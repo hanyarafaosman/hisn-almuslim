@@ -1184,6 +1184,44 @@ details.info { display: block; }
 .hz-done.ask { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); }
 .hz-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .hz-ask { color: var(--muted); font-size: .9rem; text-align: center; }
+/* التسميع (js/tasmee.js): the words are hidden until they are read; the word awaited is a blank box; a mistake is red */
+.hz-play .source-note { max-width: 520px; margin-top: 0; }
+.hz-tm-msg { margin: 0; max-width: 520px; }
+.hz-text.mode-tasmee .w { border-radius: 6px; }
+.hz-text.mode-tasmee .w.tm-off { filter: blur(9px); opacity: .3; user-select: none; }
+.hz-text.mode-tasmee .w.tm-off.tm-cur { filter: none; opacity: 1; color: transparent; background: color-mix(in srgb, var(--primary) 18%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 50%, transparent); animation: tm-pulse 1.4s ease-in-out infinite; }
+.hz-text.mode-tasmee .w.tm-cur:not(.tm-off) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 50%, transparent); }
+.hz-text.mode-tasmee .w.tm-fix { color: var(--primary); }
+.hz-text.mode-tasmee .w.tm-close { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.hz-text.mode-tasmee .w.tm-bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.hz-text.mode-tasmee .w.tm-miss { color: var(--danger); outline: 1.5px dashed var(--danger); outline-offset: -1px; }
+.hz-text.mode-tasmee .w.tm-hint { color: var(--muted); outline: 1.5px dotted var(--muted); outline-offset: -1px; }
+.hz-text.mode-tasmee .w.tm-none { opacity: .5; }
+.hz-text.mode-tasmee .w.tm-bad, .hz-text.mode-tasmee .w.tm-miss, .hz-text.mode-tasmee .w.tm-close, .hz-text.mode-tasmee .w.tm-fix { cursor: pointer; }
+.hz-text.mode-tasmee:not(.tm-done) .aya-tr { display: none; }
+.hz-tm { position: sticky; top: calc(56px + var(--sat) + 6px); z-index: 5; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); box-shadow: 0 6px 18px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 8px; }
+.hz-tm[hidden] { display: none; }
+@media (min-width: 900px) { .hz-tm { top: calc(56px + 52px + var(--sat) + 6px); } } /* under the navigation, which is at the top there */
+.hz-tm.res { position: static; align-items: center; text-align: center; }
+.hz-tm.res.perfect { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); }
+.hz-tm.res .source-note { margin: 0; }
+.hz-tm-row { display: flex; align-items: center; gap: 10px; }
+.hz-tm-mic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); flex: none; }
+.hz-tm-mic svg { width: 22px; height: 22px; }
+.hz-tm-mic.on { background: var(--danger); color: #fff; animation: tm-pulse 1.4s ease-in-out infinite; }
+.hz-tm-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hz-tm-info b { font-size: .92rem; }
+.hz-tm-info small { color: var(--muted); font-size: .88rem; min-height: 1.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hz-tm-count { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; flex: none; }
+.hz-tm-title { font-size: 1rem; }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.tm-chip { padding: 4px 10px; border-radius: 99px; font-size: .84rem; background: var(--surface-2); border: 1px solid var(--border); }
+.tm-chip b { font-variant-numeric: tabular-nums; }
+.tm-chip.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.tm-chip.fix { color: var(--primary); }
+.tm-chip.close { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.tm-chip.hint, .tm-chip.none { color: var(--muted); }
+@keyframes tm-pulse { 50% { opacity: .55; } }
 /* A memorised verse in the reader (js/hifz.js) */
 .aya.hz { border-inline-end: 4px solid color-mix(in srgb, var(--primary) 55%, transparent); }
 /* ===== Arabic for non-native speakers (js/arabic.js) ===== */
